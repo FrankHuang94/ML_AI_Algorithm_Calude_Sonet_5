@@ -96,7 +96,7 @@ A comprehensive, indexed, markdown-based reference covering the algorithms and t
 ### 09 — Roadmaps
 | File | Description |
 |---|---|
-| [near-term-outlook.md](docs/09-roadmaps/near-term-outlook.md) | Scorecard of the mid-2026 projections, plus 6-18 month projections from November 2026 |
+| [near-term-outlook.md](docs/09-roadmaps/near-term-outlook.md) | Scorecard of the mid-2026 projections, plus 6-18 month projections from November 2026, with a December 2026 addendum |
 | [long-term-outlook.md](docs/09-roadmaps/long-term-outlook.md) | 2-5 year projections: attention alternatives, continual learning, test-time compute scaling |
 | [open-problems.md](docs/09-roadmaps/open-problems.md) | Catastrophic forgetting, hallucination, interpretability, agentic reliability, compute cost, evaluation validity, dual-use release gating |
 

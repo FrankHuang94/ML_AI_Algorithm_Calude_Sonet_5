@@ -88,7 +88,7 @@ Walkthrough: the biases are not learned by gradient descent at all — they are 
 
 ### Fine-grained and shared experts (the 2024+ refinement)
 
-More recent open-weight MoE models (the DeepSeek-MoE line being a widely-cited example) refined the basic design in two ways worth knowing for a current picture. First, **fine-grained experts**: instead of a few large experts, use many *smaller* ones and route to more of them per token (e.g., 8-of-64 rather than 2-of-8). The reasoning is combinatorial — with more, smaller experts, the number of possible expert *combinations* a token can be routed to grows enormously, giving the model finer-grained specialization for the same active parameter count. Second, **shared experts**: designate one or a few experts that *every* token always goes through, in addition to its routed experts. The shared expert absorbs the common, general-purpose computation every token needs (so the routed experts don't each have to redundantly relearn it), letting them specialize more cleanly. This fine-grained-plus-shared pattern has become a common template for high-efficiency MoE designs as of late 2026, and is a good example of the incremental architectural refinement the field has continued to do on top of the basic Switch/Mixtral idea.
+More recent open-weight MoE models (the DeepSeek-MoE line being a widely-cited example) refined the basic design in two ways worth knowing for a current picture. First, **fine-grained experts**: instead of a few large experts, use many *smaller* ones and route to more of them per token (e.g., 8-of-64 rather than 2-of-8). The reasoning is combinatorial — with more, smaller experts, the number of possible expert *combinations* a token can be routed to grows enormously, giving the model finer-grained specialization for the same active parameter count. Second, **shared experts**: designate one or a few experts that *every* token always goes through, in addition to its routed experts. The shared expert absorbs the common, general-purpose computation every token needs (so the routed experts don't each have to redundantly relearn it), letting them specialize more cleanly. This fine-grained-plus-shared pattern has become a common template for high-efficiency MoE designs as of late 2026, and is a good example of the incremental architectural refinement the field has continued to do on top of the basic Switch/Mixtral idea. At the far end of the fine-grained spectrum, Kimi K3 (Moonshot AI, open weights July 2026) has 896 experts per MoE layer and routes each token to 16 of them plus 2 shared experts.
 
 ## The 2025-2026 trend: larger totals, ultra-sparse activation
 
@@ -102,12 +102,46 @@ The most visible MoE trend of 2025-2026 is that the *total* parameter count of o
 | Qwen3.5-397B-A17B | early 2026 | 397B | 17B | ~4.3% |
 | DeepSeek-V4-Flash (reported) | Apr 2026 | 284B | 13B | ~4.6% |
 | DeepSeek-V4-Pro (reported) | Apr 2026 | 1.6T | 49B | ~3.1% |
+| Nemotron 3 Ultra (NVIDIA) | Jun 2026 | 550B | 55B | ~10% |
+| Kimi K3 (Moonshot) | Jul 2026 | 2.8T | 104B | ~3.7% |
+| Qwen4-Max (reported; API-only) | Nov 2026 | 2.4T | 71B | ~3.0% |
 
-Walkthrough: in the "AxxB" naming convention, Qwen3.5-397B-A17B means 397B total, 17B **a**ctive. The ratio column is simple division of the two reported numbers. What the table says, concretely: a token processed by DeepSeek-V4-Pro touches roughly the same amount of weight as a mid-sized dense model, while the model as a whole stores more than thirty times that.
+Walkthrough: in the "AxxB" naming convention, Qwen3.5-397B-A17B means 397B total, 17B **a**ctive. The ratio column is simple division of the two reported numbers. What the table says, concretely: a token processed by DeepSeek-V4-Pro touches roughly the same amount of weight as a mid-sized dense model, while the model as a whole stores more than thirty times that. Kimi K3, widely described as the largest open-weight model at its July 2026 release, stores about 27 times what it activates per token; Qwen4-Max is a similar-scale datapoint, but it is API-only, so its figures cannot be checked against released weights. Not every 2026 design goes to the extreme: Nemotron 3 Ultra activates about a tenth of its parameters.
 
 **What made ultra-sparsity workable.** Several of the pieces above and elsewhere in the repository compound: fine-grained plus shared experts (more, smaller experts make very low active ratios still expressive); better load balancing (bias-based balancing keeps hundreds of experts busy without fighting the main loss); training-stability work at trillion-parameter scale (e.g., the MuonClip optimizer used for Kimi K2 — see [optimization-algorithms.md](../01-foundations/optimization-algorithms.md)); and low-precision formats that make the huge memory footprint affordable (FP8 training in DeepSeek-V3; OpenAI's gpt-oss models shipped their MoE weights natively in the 4-bit MXFP4 format — see [quantization.md](../06-inference-optimization/quantization.md)). Ultra-sparse MoE is also frequently paired with hybrid attention (Qwen3-Next and Qwen3.5 combine it with Gated DeltaNet layers — see [state-space-models.md](state-space-models.md)), so that both the feedforward and the sequence-mixing halves of each block are cheap per token. (DeepSeek-V3 also introduced a Multi-Token Prediction training objective whose extra head doubles as a speculative-decoding draft; that is not MoE-specific and is covered in [speculative-decoding.md](../06-inference-optimization/speculative-decoding.md).)
 
 **What it doesn't change.** The memory problem gets *worse*, not better: a 1.6T-parameter model must still be stored somewhere, even if only 49B parameters do work on each token, which pushes deployment toward many-GPU serving, expert parallelism, and aggressive quantization. And the reported numbers come from the developers' own technical reports — the comparisons are about design trend, not a ranking of quality.
+
+### LatentMoE: experts in a smaller latent space
+
+**The problem.** Fine-grained MoE wants many small experts, but in a standard design every expert still reads and writes vectors at the model's full width d: its weight matrices are sized by d, and when experts live on other GPUs (expert parallelism), each token's full-width vector is shipped to them and back. Those per-expert costs cap how many experts fit in a given inference budget.
+
+**The mechanism.** **LatentMoE**, used for the sparse layers of NVIDIA's Nemotron 3 Ultra (technical report June 2026), first projects each token's hidden vector down into a smaller latent space, does the routing and expert computation there, and projects the result back up:
+
+```
+z        = x · W_down                               (width d → ℓ, with ℓ < d; shared by all experts)
+selected = TopK( router scores, k )
+y        = Σ_{i in selected} gateᵢ · Expert_i(z)    (each expert works at width ℓ, so it is smaller)
+output   = y · W_up                                 (width ℓ → d)
+```
+
+Walkthrough: an expert's weight matrices scale with the width of the vectors it processes, so shrinking that width from d to ℓ shrinks every expert, and because tokens are projected *before* routing, the vectors sent to experts on other devices shrink too. The savings are spent on more, smaller experts at the same inference cost. The price is two extra shared projections and a narrower channel into the experts. Kimi K3's model card describes a similar down-projected expert design. How much quality the bottleneck costs versus what the extra experts buy is, so far, documented mainly by the developers themselves.
+
+### Conditional memory: Engram, a second axis of sparsity
+
+**The idea.** MoE is *conditional computation*: each token runs only a few of many experts. DeepSeek-AI and Peking University ("Conditional Memory via Scalable Lookup," January 2026) add a complementary axis, **conditional memory**: a very large table of learned embeddings for **N-grams** (short runs of consecutive tokens) that the model *looks up* rather than computes.
+
+**Mechanism (schematic).** At each position, hash the last few tokens to an index into the table — an O(1) operation, like a hash-map lookup, however large the table is — fetch the stored vector, and mix it into the hidden state through a **contextual gate**: a learned gate, computed from the current hidden state, that decides how much of the retrieved vector to use (so an irrelevant entry, e.g., one hit by a hash collision, can be suppressed). The paper adds multi-head hashing (several independent hash functions, to soften collisions) and tokenizer compression.
+
+```
+e = Table[ hash(last N tokens) ]      (O(1) lookup, however large the table)
+g = σ( gate(h, e) )                   (contextual gate: is this memory relevant here?)
+h = h + g ⊙ e                         (mix the retrieved memory into the hidden state; projections omitted)
+```
+
+**Evidence (authors' results).** Under matched parameter and compute budgets, Engram-27B beat MoE baselines on knowledge, reasoning, code and math benchmarks. The authors also report a **U-shaped** scaling law for splitting capacity between MoE experts (compute) and the Engram table (memory): putting everything into either one does worse than a mix in between. And because the lookup indices depend only on the input tokens — not on hidden states computed along the way — they are deterministic and known before the layer runs, so a 100B-parameter table can be offloaded to host (CPU) memory with under 3% overhead (reported). That is a different answer to the memory problem described above: the bulk of these parameters need not sit in GPU memory at all.
+
+**Status.** Research-stage, with code released. A possible first production signal: Alibaba says its API-only **Qwen4-Max** (released around November 16, 2026, reported; 2.4T total / 71B active) uses a new Qwen4 architecture that upgrades attention, residual connections and embeddings, and secondary sources mention roughly 328B parameters of "N-gram embeddings" — unverified, but consistent with the Engram idea.
 
 ### A wrinkle for RL fine-tuning
 
@@ -115,7 +149,7 @@ Reinforcement-learning fine-tuning of MoE models turned out to be less stable th
 
 ## Current frontier usage patterns
 
-As of late 2026, MoE architectures are used by multiple frontier labs for their largest general-purpose models, and every leading open-weight frontier release discussed above (DeepSeek, Kimi, Qwen, gpt-oss) is an MoE; closed frontier models' architectures are mostly undisclosed, so their share is not publicly known. the accuracy-per-compute benefits of sparsity become increasingly attractive as target model scale grows, since MoE offers a way to keep growing total capacity without a proportional growth in the (very expensive, at frontier scale) compute needed to serve every token. That said, MoE is not a universal default: dense models remain common for smaller-scale and latency-sensitive deployments, since MoE introduces real additional complexity — the routing/load-balancing machinery, the distributed-systems complexity of sharding experts across devices (see [distributed-training.md](../05-training-methodology/distributed-training.md)), and a memory footprint (all experts must be loadable, even though only a few run per token) that doesn't shrink just because per-token compute does, which matters for serving cost (see [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)).
+As of late 2026, MoE architectures are used by multiple frontier labs for their largest general-purpose models, and every leading open-weight frontier release discussed above (DeepSeek, Kimi, Qwen, gpt-oss, NVIDIA's Nemotron 3 Ultra) is an MoE; closed frontier models' architectures are mostly undisclosed, so their share is not publicly known. The accuracy-per-compute benefits of sparsity become increasingly attractive as target model scale grows, since MoE offers a way to keep growing total capacity without a proportional growth in the (very expensive, at frontier scale) compute needed to serve every token. That said, MoE is not a universal default: dense models remain common for smaller-scale and latency-sensitive deployments, since MoE introduces real additional complexity — the routing/load-balancing machinery, the distributed-systems complexity of sharding experts across devices (see [distributed-training.md](../05-training-methodology/distributed-training.md)), and a memory footprint (all experts must be loadable, even though only a few run per token) that doesn't shrink just because per-token compute does, which matters for serving cost (see [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)).
 
 ## Strengths & limitations
 
@@ -133,14 +167,18 @@ As of late 2026, MoE architectures are used by multiple frontier labs for their 
 | DeepSeek-MoE / DeepSeek-V3 | 2024 | Fine-grained + shared experts; auxiliary-loss-free (bias-based) balancing | Yes — template for many 2025-26 open-weight MoEs |
 | Kimi K2 | 2025 | ~1T total / 32B active; trained with MuonClip | Yes — trillion-scale ultra-sparse MoE |
 | Qwen3-Next / Qwen3.5 | 2025-2026 | Ultra-sparse MoE combined with Gated DeltaNet hybrid attention | Yes — flagship open-weight line |
-| DeepSeek-V4 (reported) | 2026 | 1.6T / 49B (Pro) and 284B / 13B (Flash) | Yes — newest large-scale datapoint |
+| DeepSeek-V4 (reported) | 2026 | 1.6T / 49B (Pro) and 284B / 13B (Flash) | Yes — large-scale 2026 datapoint |
+| Engram (conditional memory) | 2026 | Hashed N-gram embedding lookup as a second sparsity axis alongside MoE | Research — production use unconfirmed |
+| Nemotron 3 Ultra (LatentMoE) | 2026 | 550B / 55B; experts run in a down-projected latent space; hybrid Mamba-Attention | Yes — open-weight LatentMoE datapoint |
+| Kimi K3 | 2026 | 2.8T / 104B; 896 experts (16 routed + 2 shared); down-projected experts | Yes — largest open-weight model at its July 2026 release |
 
 ## Relationship to other algorithms
 
 - MoE replaces the dense feedforward sub-layer inside a Transformer block — see [transformer-architecture.md](transformer-architecture.md) for that block's full structure.
 - Expert sharding across devices is a specific application of the model/tensor parallelism techniques covered in [distributed-training.md](../05-training-methodology/distributed-training.md).
 - Bias-based load balancing, MuonClip (see [optimization-algorithms.md](../01-foundations/optimization-algorithms.md)), and GSPO for RL (see [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)) are all, in part, responses to MoE-specific training instability.
-- Ultra-sparse MoE is frequently paired with hybrid linear-attention layers — see [state-space-models.md](state-space-models.md).
+- Ultra-sparse MoE is frequently paired with hybrid linear-attention or Mamba layers (Qwen3.5, Kimi K3, Nemotron 3 Ultra) — see [state-space-models.md](state-space-models.md).
+- LatentMoE and Engram's host-memory offloading both target the cost of serving very large sparse models, the same cost that [quantization.md](../06-inference-optimization/quantization.md) and [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md) address from the deployment side.
 - MoE's memory-footprint-vs-compute tradeoff is directly relevant to [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md) and [quantization.md](../06-inference-optimization/quantization.md), both of which address the cost of deploying very large models.
 
 ## Sources
@@ -157,3 +195,7 @@ As of late 2026, MoE architectures are used by multiple frontier labs for their 
 - OpenAI, gpt-oss model card (August 2025) [MoE weights in MXFP4]
 - DeepSeek-AI, DeepSeek-V4 technical report (April 2026, reported) [V4-Pro 1.6T/49B; V4-Flash 284B/13B]
 - Zheng et al. (Qwen), "Group Sequence Policy Optimization" (2025) [GSPO]
+- DeepSeek-AI & Peking University, "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models" (arXiv 2601.07372, January 2026; code: github.com/deepseek-ai/Engram) [Engram; U-shaped compute/memory allocation; host-memory offloading figure reported]
+- NVIDIA, Nemotron 3 Ultra technical report (June 2026) [550B/55B; LatentMoE]
+- Moonshot AI, Kimi K3 model card (GitHub MoonshotAI/Kimi-K3, July 2026) [2.8T/104B; 896 experts, 16 routed + 2 shared; down-projected experts]
+- Alibaba, Qwen4-Max release (November 2026, reported by trade press) [2.4T/71B; API-only; "N-gram embedding" figure from secondary sources, unverified]

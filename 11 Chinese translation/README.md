@@ -96,7 +96,7 @@
 ### 09 — 路线图
 |文件|描述 |
 |---|---|
-| [near-term-outlook.md](docs/09-roadmaps/near-term-outlook.md) | 对 2026 年年中预测的回顾评分，以及从 2026 年 11 月起 6-18 个月的预测 |
+| [near-term-outlook.md](docs/09-roadmaps/near-term-outlook.md) | 对 2026 年年中预测的回顾评分，以及从 2026 年 11 月起 6-18 个月的预测，并附 2026 年 12 月补充 |
 | [long-term-outlook.md](docs/09-roadmaps/long-term-outlook.md) | 2-5 年预测：注意力替代方案、持续学习、测试时计算扩展 |
 | [open-problems.md](docs/09-roadmaps/open-problems.md) | 灾难性遗忘、幻觉、可解释性、智能体可靠性、计算成本、评估有效性、两用能力与分级发布 |
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## v3.1 — Refresh to early December 2026
+
+A follow-up pass to the November 2026 v3 update, adding developments from January to early December 2026 that v3 had not covered, mirrored in full in the Simplified Chinese translation. The same sourcing rules apply: dated papers, technical reports and model cards first; claims resting only on vendor statements or press coverage are marked "reported" (and hardware figures "vendor claims").
+
+**History and roadmaps**
+- `timeline-2023-present.md` extended through early December 2026: Engram conditional memory (January) and Attention Residuals (March) as new architectural axes; Nemotron 3 Ultra (June), Kimi K3 (July) and Kimi K3.1 Pro (November) as open models at multi-trillion scale with hybrid attention; Qwen4-Max (November, reported); Vera Rubin hardware specified in NVFP4; the late-2026 staged releases (GPT-6 "Astra", Gemini 4, Claude Opus 5.5 and Fable/Mythos 5.2, all reported); NeurIPS 2026 noted as not yet having announced awards. Mermaid timeline, hindsight table (new "training precision" row) and sources updated.
+- `near-term-outlook.md` gains a December 2026 addendum to its scorecard; `open-problems.md` extends the dual-use / staged-release problem (verifying who gets each access tier; evaluating dual-use capability before release) and notes latent reasoning as a possible tension with chain-of-thought monitoring; `long-term-outlook.md` notes conditional memory as a separate memory axis and latent reasoning as an open question.
+
+**Architectures**
+- Transformer architecture: new Attention Residuals (AttnRes) material — attention across depth replacing the fixed residual sum, Full vs Block variants, evidence and overhead, contrast with mHC.
+- Mixture of Experts: Kimi K3 (2.8T / 104B active, 896 experts), LatentMoE (Nemotron 3 Ultra), Qwen4-Max (reported), and conditional memory (Engram) as a second sparsity axis next to MoE.
+- State space models: Kimi K3 (69 KDA + 24 gated MLA layers, NoPE), Nemotron 3 Ultra, and Kimi K3.1 Pro combining a linear-attention hybrid with sparse attention.
+
+**Training and inference**
+- Quantization and pretraining: NVFP4 pretraining at 550B scale (Nemotron 3 Ultra), quantization-aware training inside the main pipeline (Kimi K3, MXFP4 from SFT onward), Vera Rubin's NVFP4-centred design (vendor claims).
+- KV cache and attention: Kimi K3's hybrid cache profile and K3.1 Pro's gated DeepSeek Sparse Attention, with a new table row; speculative decoding notes Nemotron 3 Ultra's built-in MTP layers.
+- Comparison tables: new rows for AttnRes, LatentMoE and conditional memory; MoE, hybrid and low-precision rows updated; a conditional-memory cost lever; long-context options noted as combinable.
+- RL for LLMs: a hedged "emerging" note on latent reasoning (Coconut and late-2026 follow-ups).
+
+**Glossary and housekeeping**
+- Glossary 147 → 154 terms: Attention Residuals, Conditional memory (Engram), Kimi Delta Attention, Latent reasoning, LatentMoE, NoPE, Quantization-aware training.
+- Currency notes in README and `scope-and-methodology.md` moved to December 2026.
+- Chinese translation: 20 garbled machine-translated file titles corrected (they also appeared in the PDF table of contents); section order of the Chinese `algorithm-comparison-master.md` aligned with the English file; the Chinese PDF regenerated.
+- Internal links re-verified in both trees; English/Chinese structure parity (headings, code fences, table rows) checked for every docs file.
+
 ## v3 — Currency update to November 2026
 
 A pass to bring the whole repository up to date with developments through November 2026, mirrored in full in the Simplified Chinese translation (`11 Chinese translation/`). New facts were limited to dated papers, technical reports and widely-reported releases; claims that rest only on vendor reports or press coverage are explicitly marked "reported" rather than stated as settled fact.

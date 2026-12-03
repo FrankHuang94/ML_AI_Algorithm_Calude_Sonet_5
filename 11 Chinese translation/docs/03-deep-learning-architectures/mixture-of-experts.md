@@ -88,7 +88,7 @@ output    = Σ_{i in selected} gateᵢ(scoreᵢ) · Expert_i(x)   (偏置不影�
 
 ### 细粒度专家与共享专家(2024 年以来的改进)
 
-较新的开放权重 MoE 模型(DeepSeek-MoE 系列是被广泛引用的例子)从两个方面改进了基本设计,这对了解当前格局很有必要。其一,**细粒度专家(fine-grained experts)**:不用少数几个大专家,而用许多*更小*的专家,并让每个词元路由到其中更多个(例如 64 选 8,而不是 8 选 2)。其道理在于组合:专家更多、更小时,一个词元可被路由到的专家*组合*数量会急剧增长,在相同激活参数量下给模型更细粒度的专门化。其二,**共享专家(shared experts)**:指定一个或少数几个专家,让*每个*词元除了其路由到的专家外都必经这些专家。共享专家吸收每个词元都需要的通用计算(这样被路由的专家就不必各自重复学习这些内容),让它们能更干净地专门化。截至 2026 年末,这种"细粒度 + 共享"模式已成为高效 MoE 设计的常见模板,也是该领域在基本 Switch/Mixtral 思路之上持续进行渐进式架构改进的一个好例子。
+较新的开放权重 MoE 模型(DeepSeek-MoE 系列是被广泛引用的例子)从两个方面改进了基本设计,这对了解当前格局很有必要。其一,**细粒度专家(fine-grained experts)**:不用少数几个大专家,而用许多*更小*的专家,并让每个词元路由到其中更多个(例如 64 选 8,而不是 8 选 2)。其道理在于组合:专家更多、更小时,一个词元可被路由到的专家*组合*数量会急剧增长,在相同激活参数量下给模型更细粒度的专门化。其二,**共享专家(shared experts)**:指定一个或少数几个专家,让*每个*词元除了其路由到的专家外都必经这些专家。共享专家吸收每个词元都需要的通用计算(这样被路由的专家就不必各自重复学习这些内容),让它们能更干净地专门化。截至 2026 年末,这种"细粒度 + 共享"模式已成为高效 MoE 设计的常见模板,也是该领域在基本 Switch/Mixtral 思路之上持续进行渐进式架构改进的一个好例子。在细粒度这一端的极致处,Kimi K3(Moonshot AI,2026 年 7 月发布开放权重)每个 MoE 层有 896 个专家,每个词元被路由到其中 16 个,外加 2 个共享专家。
 
 ## 2025-2026 年的趋势:总量更大,激活超稀疏
 
@@ -102,12 +102,46 @@ output    = Σ_{i in selected} gateᵢ(scoreᵢ) · Expert_i(x)   (偏置不影�
 | Qwen3.5-397B-A17B | 2026 年初 | 397B | 17B | ~4.3% |
 | DeepSeek-V4-Flash(据报道) | 2026 年 4 月 | 284B | 13B | ~4.6% |
 | DeepSeek-V4-Pro(据报道) | 2026 年 4 月 | 1.6T | 49B | ~3.1% |
+| Nemotron 3 Ultra(NVIDIA) | 2026 年 6 月 | 550B | 55B | ~10% |
+| Kimi K3(Moonshot) | 2026 年 7 月 | 2.8T | 104B | ~3.7% |
+| Qwen4-Max(据报道;仅 API) | 2026 年 11 月 | 2.4T | 71B | ~3.0% |
 
-逐项解读:在"AxxB"命名惯例中,Qwen3.5-397B-A17B 表示总参数 397B、激活(**a**ctive)参数 17B。比例一列只是两个报告数字的简单相除。这张表具体说明了什么:DeepSeek-V4-Pro 处理一个词元时触及的权重量与一个中等规模的稠密模型相当,而整个模型存储的参数是它的三十多倍。
+逐项解读:在"AxxB"命名惯例中,Qwen3.5-397B-A17B 表示总参数 397B、激活(**a**ctive)参数 17B。比例一列只是两个报告数字的简单相除。这张表具体说明了什么:DeepSeek-V4-Pro 处理一个词元时触及的权重量与一个中等规模的稠密模型相当,而整个模型存储的参数是它的三十多倍。Kimi K3 被广泛称为 2026 年 7 月发布时最大的开放权重模型,它存储的参数约为每词元激活量的 27 倍;Qwen4-Max 是规模相近的数据点,但它仅通过 API 提供,因此其数字无法对照已发布的权重加以核实。并非所有 2026 年的设计都走向极端:Nemotron 3 Ultra 激活的参数约为其总量的十分之一。
 
 **超稀疏为何变得可行。** 本文件上文和本知识库其他地方的若干要素叠加在了一起:细粒度 + 共享专家(更多、更小的专家使极低的激活比例仍有足够表达力);更好的负载均衡(基于偏置的均衡能让数百个专家都保持忙碌,而不与主损失相冲突);万亿参数规模下的训练稳定性工作(例如训练 Kimi K2 所用的 MuonClip 优化器——见 [optimization-algorithms.md](../01-foundations/optimization-algorithms.md));以及让巨大内存占用变得可承受的低精度格式(DeepSeek-V3 的 FP8 训练;OpenAI 的 gpt-oss 模型发布时其 MoE 权重原生采用 4 位 MXFP4 格式——见 [quantization.md](../06-inference-optimization/quantization.md))。超稀疏 MoE 还经常与混合注意力搭配使用(Qwen3-Next 和 Qwen3.5 把它与 Gated DeltaNet 层结合——见 [state-space-models.md](state-space-models.md)),使每个模块的前馈部分和序列混合部分在每词元成本上都很低。(DeepSeek-V3 还引入了多词元预测(Multi-Token Prediction,MTP)训练目标,其额外的预测头可兼作推测解码的草稿模型;这并非 MoE 特有,见 [speculative-decoding.md](../06-inference-optimization/speculative-decoding.md)。)
 
 **它没有改变什么。** 内存问题变得*更糟*而非更好:一个 1.6T 参数的模型仍然必须存放在某处,即使每个词元只有 49B 参数在工作,这把部署推向多 GPU 服务、专家并行和激进的量化。此外,这些数字来自开发者自己的技术报告——这里的比较说明的是设计趋势,而不是质量排名。
+
+### LatentMoE:在更小的潜空间中运行专家
+
+**问题。** 细粒度 MoE 希望有很多小专家,但在标准设计中,每个专家仍以模型的完整宽度 d 读写向量:其权重矩阵的尺寸由 d 决定;而当专家位于其他 GPU 上时(专家并行),每个词元的完整宽度向量都要被发送过去再传回来。这些按专家计的成本限制了在给定推理预算下能容纳多少个专家。
+
+**机制。** **LatentMoE** 被用于 NVIDIA Nemotron 3 Ultra(技术报告发布于 2026 年 6 月)的稀疏层:它先把每个词元的隐藏向量向下投影到一个更小的潜空间(latent space),在那里完成路由和专家计算,再把结果向上投影回去:
+
+```
+z        = x · W_down                               (宽度 d → ℓ,ℓ < d;由所有专家共享)
+selected = TopK( router scores, k )
+y        = Σ_{i in selected} gateᵢ · Expert_i(z)    (每个专家都在宽度 ℓ 上运算,因此更小)
+output   = y · W_up                                 (宽度 ℓ → d)
+```
+
+逐项解读:专家的权重矩阵随其所处理向量的宽度而缩放,因此把宽度从 d 缩小到 ℓ 会让每个专家都变小;又因为词元是在路由*之前*被投影的,发送给其他设备上专家的向量也随之变小。节省下来的预算被用于在相同推理成本下容纳更多、更小的专家。代价是多了两个共享投影,以及一条通往专家的更窄的"通道"。Kimi K3 的模型卡描述了一种类似的降维投影专家设计。这一瓶颈损失了多少质量、多出来的专家又带来了多少收益,目前主要由开发者自己记录。
+
+### 条件记忆:Engram,稀疏性的第二条轴
+
+**思路。** MoE 是*条件计算(conditional computation)*:每个词元只运行众多专家中的少数几个。DeepSeek-AI 与北京大学("Conditional Memory via Scalable Lookup",2026 年 1 月)增加了一条互补的轴——**条件记忆(conditional memory)**:一张非常大的、由可学习嵌入组成的 **N-gram**(若干个连续词元组成的短片段)表,模型对其进行*查表*而不是计算。
+
+**机制(示意)。** 在每个位置,把最近的几个词元哈希成表中的一个索引——这是 O(1) 操作,就像哈希表查找一样,无论表有多大——取出存储的向量,再通过一个**上下文门控(contextual gating)**把它混入隐藏状态:这是一个由当前隐藏状态计算出的可学习门,决定使用多少检索到的向量(这样,不相关的条目,例如遭遇哈希冲突的条目,就可以被抑制)。论文还加入了多头哈希(multi-head hashing,使用几个相互独立的哈希函数,以减轻冲突的影响)和分词器压缩(tokenizer compression)。
+
+```
+e = Table[ hash(last N tokens) ]      (O(1) 查表,无论表有多大)
+g = σ( gate(h, e) )                   (上下文门控:这条记忆在此处是否相关?)
+h = h + g ⊙ e                         (把检索到的记忆混入隐藏状态;省略了投影)
+```
+
+**证据(作者的结果)。** 在参数量与计算量预算相匹配的条件下,Engram-27B 在知识、推理、代码和数学基准上击败了 MoE 基线。作者还报告了一条 **U 形**扩展定律,描述如何在 MoE 专家(计算)与 Engram 表(记忆)之间分配容量:全部投入其中任何一方,效果都不如介于两者之间的配比。此外,由于查表索引只取决于输入词元——而不取决于计算过程中产生的隐藏状态——它们是确定性的,在该层运行之前就已知,因此一张 100B 参数的表可以卸载到主机(CPU)内存中,开销不到 3%(据报道)。这是对上文所述内存问题的另一种回答:这部分参数的主体根本不必放在 GPU 显存里。
+
+**现状。** 仍处于研究阶段,代码已公开。一个可能的首个生产信号:阿里巴巴表示,其仅通过 API 提供的 **Qwen4-Max**(约于 2026 年 11 月 16 日发布,据报道;总参数 2.4T / 激活参数 71B)采用了新的 Qwen4 架构,升级了注意力、残差连接和嵌入;二手资料提到约 328B 的"N-gram 嵌入"参数——未经证实,但与 Engram 的思路一致。
 
 ### RL 微调中的一个麻烦
 
@@ -115,7 +149,7 @@ output    = Σ_{i in selected} gateᵢ(scoreᵢ) · Expert_i(x)   (偏置不影�
 
 ## 当前前沿的使用模式
 
-截至 2026 年末,多家前沿实验室在其最大的通用模型中使用 MoE 架构,上文讨论的每一个领先的开放权重前沿发布(DeepSeek、Kimi、Qwen、gpt-oss)都是 MoE;闭源前沿模型的架构大多未公开,因此其中 MoE 的占比并不为公众所知。随着目标模型规模增长,稀疏性带来的"每单位计算的精度"优势越来越有吸引力,因为 MoE 提供了一种持续扩大总容量、而不必让服务每个词元所需的(在前沿规模下非常昂贵的)计算成比例增长的方法。话虽如此,MoE 并不是放之四海皆准的默认选择:在较小规模和对延迟敏感的部署中,稠密模型仍然常见,因为 MoE 带来了实实在在的额外复杂性——路由/负载均衡机制、把专家分片到多个设备上的分布式系统复杂性(见 [distributed-training.md](../05-training-methodology/distributed-training.md)),以及不会因为每词元计算减少就随之缩小的内存占用(所有专家都必须可加载,尽管每个词元只运行其中几个),而这对服务成本很重要(见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md))。
+截至 2026 年末,多家前沿实验室在其最大的通用模型中使用 MoE 架构,上文讨论的每一个领先的开放权重前沿发布(DeepSeek、Kimi、Qwen、gpt-oss、NVIDIA 的 Nemotron 3 Ultra)都是 MoE;闭源前沿模型的架构大多未公开,因此其中 MoE 的占比并不为公众所知。随着目标模型规模增长,稀疏性带来的"每单位计算的精度"优势越来越有吸引力,因为 MoE 提供了一种持续扩大总容量、而不必让服务每个词元所需的(在前沿规模下非常昂贵的)计算成比例增长的方法。话虽如此,MoE 并不是放之四海皆准的默认选择:在较小规模和对延迟敏感的部署中,稠密模型仍然常见,因为 MoE 带来了实实在在的额外复杂性——路由/负载均衡机制、把专家分片到多个设备上的分布式系统复杂性(见 [distributed-training.md](../05-training-methodology/distributed-training.md)),以及不会因为每词元计算减少就随之缩小的内存占用(所有专家都必须可加载,尽管每个词元只运行其中几个),而这对服务成本很重要(见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md))。
 
 ## 优势与局限
 
@@ -133,14 +167,18 @@ output    = Σ_{i in selected} gateᵢ(scoreᵢ) · Expert_i(x)   (偏置不影�
 | DeepSeek-MoE / DeepSeek-V3 | 2024 | 细粒度 + 共享专家;无辅助损失(基于偏置)的均衡 | 是——许多 2025-26 年开放权重 MoE 的模板 |
 | Kimi K2 | 2025 | 约 1T 总参数 / 32B 激活;用 MuonClip 训练 | 是——万亿规模的超稀疏 MoE |
 | Qwen3-Next / Qwen3.5 | 2025-2026 | 超稀疏 MoE 与 Gated DeltaNet 混合注意力结合 | 是——旗舰开放权重系列 |
-| DeepSeek-V4(据报道) | 2026 | 1.6T / 49B(Pro)与 284B / 13B(Flash) | 是——最新的大规模数据点 |
+| DeepSeek-V4(据报道) | 2026 | 1.6T / 49B(Pro)与 284B / 13B(Flash) | 是——2026 年的大规模数据点 |
+| Engram(条件记忆) | 2026 | 以哈希 N-gram 嵌入查表作为与 MoE 并行的第二条稀疏轴 | 研究阶段——生产应用尚未证实 |
+| Nemotron 3 Ultra(LatentMoE) | 2026 | 550B / 55B;专家在降维投影后的潜空间中运行;混合 Mamba-注意力 | 是——开放权重的 LatentMoE 数据点 |
+| Kimi K3 | 2026 | 2.8T / 104B;896 个专家(16 个路由 + 2 个共享);降维投影专家 | 是——2026 年 7 月发布时最大的开放权重模型 |
 
 ## 与其他算法的关系
 
 - MoE 替换的是 Transformer 模块中的稠密前馈子层——该模块的完整结构见 [transformer-architecture.md](transformer-architecture.md)。
 - 跨设备的专家分片是 [distributed-training.md](../05-training-methodology/distributed-training.md) 中模型/张量并行技术的一种具体应用。
 - 基于偏置的负载均衡、MuonClip(见 [optimization-algorithms.md](../01-foundations/optimization-algorithms.md))以及用于 RL 的 GSPO(见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)),在某种程度上都是对 MoE 特有训练不稳定性的回应。
-- 超稀疏 MoE 经常与混合线性注意力层搭配——见 [state-space-models.md](state-space-models.md)。
+- 超稀疏 MoE 经常与混合线性注意力层或 Mamba 层搭配(Qwen3.5、Kimi K3、Nemotron 3 Ultra)——见 [state-space-models.md](state-space-models.md)。
+- LatentMoE 与 Engram 的主机内存卸载都着眼于服务超大稀疏模型的成本,而 [quantization.md](../06-inference-optimization/quantization.md) 和 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md) 则从部署一侧应对同样的成本。
 - MoE 在内存占用与计算之间的权衡与 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md) 和 [quantization.md](../06-inference-optimization/quantization.md) 直接相关,二者都讨论了部署超大模型的成本。
 
 ## 来源
@@ -157,3 +195,7 @@ output    = Σ_{i in selected} gateᵢ(scoreᵢ) · Expert_i(x)   (偏置不影�
 - OpenAI, gpt-oss 模型卡(2025 年 8 月)[MoE 权重采用 MXFP4]
 - DeepSeek-AI, DeepSeek-V4 技术报告(2026 年 4 月,据报道)[V4-Pro 1.6T/49B;V4-Flash 284B/13B]
 - Zheng 等(Qwen), "Group Sequence Policy Optimization"(2025)[GSPO]
+- DeepSeek-AI 与北京大学, "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models"(arXiv 2601.07372,2026 年 1 月;代码:github.com/deepseek-ai/Engram)[Engram;U 形计算/记忆分配;主机内存卸载数据据报道]
+- NVIDIA, Nemotron 3 Ultra 技术报告(2026 年 6 月)[550B/55B;LatentMoE]
+- Moonshot AI, Kimi K3 模型卡(GitHub MoonshotAI/Kimi-K3,2026 年 7 月)[2.8T/104B;896 个专家,16 个路由 + 2 个共享;降维投影专家]
+- 阿里巴巴, Qwen4-Max 发布(2026 年 11 月,据行业媒体报道)[2.4T/71B;仅 API;"N-gram 嵌入"数字来自二手资料,未经证实]
