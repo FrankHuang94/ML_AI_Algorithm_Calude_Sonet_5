@@ -22,7 +22,7 @@
 **词汇表与日常维护**
 - 词汇表 147 → 154 个术语：注意力残差、条件记忆（Engram）、Kimi Delta Attention、潜在推理、LatentMoE、NoPE、量化感知训练。
 - README 和 `scope-and-methodology.md` 中的时效说明更新为 2026 年 12 月。
-- 中文翻译：修正了 20 个翻译错误的文件标题（它们也出现在 PDF 目录中）；中文 `algorithm-comparison-master.md` 的章节顺序已与英文版对齐；中文 PDF 已重新生成。
+- 中文翻译：修正了 20 个翻译错误的文件标题（它们也出现在 PDF 目录中）；433 处未能正常显示的粗体（当 `**` 紧挨全角中文标点时，Markdown 的强调规则会失效，导致 GitHub 和 PDF 中出现字面星号）改为 `<strong>` 标签，并用 pandoc 验证正文文字不变；重译了两段乱码段落（`cnn-family.md` 和 `autoregressive-generation.md`）；中文 `algorithm-comparison-master.md` 的章节顺序已与英文版对齐；中文 PDF 已重新生成。
 - 重新验证了两套文件中的内部链接；逐一检查了每个文档文件的中英文结构一致性（标题、代码块、表格行）。
 
 ## v3 — 时效性更新至 2026 年 11 月

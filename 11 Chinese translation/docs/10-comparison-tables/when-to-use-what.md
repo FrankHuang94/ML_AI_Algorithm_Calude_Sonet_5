@@ -33,7 +33,7 @@ flowchart TD
 
 ## 选择优化器
 
-根据 [optimization-algorithms.md](../01-foundations/optimization-algorithms.md)：几乎任何深度学习训练任务都**默认使用 AdamW**，除非你有特定理由不这样做。对于有工程能力进行验证的大规模预训练，**Muon（配合类似 QK-clip 的保护机制）**如今是针对矩阵形状权重的一个可信、且经过生产验证的替代方案——它在 2025-2026 年被用于万亿参数规模。只有在进行大规模预训练、并且有工程能力在你的具体设置上把替代方案与 AdamW 对比验证时，才考虑 Lion 或 Sophia；在跨大量加速器扩展到非常大的批量时，专门考虑 LAMB/LARS。
+根据 [optimization-algorithms.md](../01-foundations/optimization-algorithms.md)：几乎任何深度学习训练任务都**默认使用 AdamW**，除非你有特定理由不这样做。对于有工程能力进行验证的大规模预训练，<strong>Muon（配合类似 QK-clip 的保护机制）</strong>如今是针对矩阵形状权重的一个可信、且经过生产验证的替代方案——它在 2025-2026 年被用于万亿参数规模。只有在进行大规模预训练、并且有工程能力在你的具体设置上把替代方案与 AdamW 对比验证时，才考虑 Lion 或 Sophia；在跨大量加速器扩展到非常大的批量时，专门考虑 LAMB/LARS。
 
 ## 选择生成模型家族
 
@@ -49,7 +49,7 @@ flowchart TD
 
 ## 选择推理优化
 
-根据 [06-inference-optimization](../06-inference-optimization/)：**几乎总是应用 FlashAttention 和连续批处理**——它们近乎免费的收益，且没有质量权衡（见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 和 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）。当内存/成本是硬性约束、并且你能验证精度影响对你的用例可接受时，**应用量化**（见 [quantization.md](../06-inference-optimization/quantization.md)）。当延迟很重要、并且你能维护一个匹配良好的草稿模型，或使用无需单独草稿模型的变体（Medusa、EAGLE 式草稿头、模型自身的多 token 预测头，或前瞻解码）时，**应用投机解码**（见 [speculative-decoding.md](../06-inference-optimization/speculative-decoding.md)）。当你知道长上下文、高并发服务是优先事项时，**在训练时就选择 GQA 式架构**（它不像这里的其他技术那样容易事后加装）——而对于非常长的上下文（数十万到数百万 token），可以考虑 2024-2026 年出现的更强的架构选项：**MLA**、**稀疏/压缩注意力**或**混合线性注意力布局**（见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 和 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)）。这些选项可以组合使用，而不必二选一：例如 Kimi K3.1 Pro（2026 年 11 月）保留了混合架构中的线性注意力层，并把其余的全注意力层改为稀疏注意力。在新一代加速器上，**FP8 是稳妥的默认选择，而 4 位浮点格式（MXFP4/NVFP4）**越来越成为高性价比之选（见 [quantization.md](../06-inference-optimization/quantization.md)）；在大规模服务中，尤其是输出很长的推理模型，**应将预填充与解码分离，并开启前缀缓存**（见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）。
+根据 [06-inference-optimization](../06-inference-optimization/)：**几乎总是应用 FlashAttention 和连续批处理**——它们近乎免费的收益，且没有质量权衡（见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 和 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）。当内存/成本是硬性约束、并且你能验证精度影响对你的用例可接受时，**应用量化**（见 [quantization.md](../06-inference-optimization/quantization.md)）。当延迟很重要、并且你能维护一个匹配良好的草稿模型，或使用无需单独草稿模型的变体（Medusa、EAGLE 式草稿头、模型自身的多 token 预测头，或前瞻解码）时，**应用投机解码**（见 [speculative-decoding.md](../06-inference-optimization/speculative-decoding.md)）。当你知道长上下文、高并发服务是优先事项时，**在训练时就选择 GQA 式架构**（它不像这里的其他技术那样容易事后加装）——而对于非常长的上下文（数十万到数百万 token），可以考虑 2024-2026 年出现的更强的架构选项：**MLA**、**稀疏/压缩注意力**或**混合线性注意力布局**（见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 和 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)）。这些选项可以组合使用，而不必二选一：例如 Kimi K3.1 Pro（2026 年 11 月）保留了混合架构中的线性注意力层，并把其余的全注意力层改为稀疏注意力。在新一代加速器上，<strong>FP8 是稳妥的默认选择，而 4 位浮点格式（MXFP4/NVFP4）</strong>越来越成为高性价比之选（见 [quantization.md](../06-inference-optimization/quantization.md)）；在大规模服务中，尤其是输出很长的推理模型，**应将预填充与解码分离，并开启前缀缓存**（见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）。
 
 ## 与其他文件的关系
 

@@ -60,7 +60,7 @@ EAGLE-3 做了两处改动:
 
 ## 复用多 token 预测(MTP)头作为起草器
 
-**名称与定义。** **多 token 预测(Multi-Token Prediction,MTP)**目标在预训练期间训练模型,不仅预测下一个 token,还借助主网络之上的小型额外预测模块,预测更靠后的一个或多个 token。
+**名称与定义。** <strong>多 token 预测(Multi-Token Prediction,MTP)</strong>目标在预训练期间训练模型,不仅预测下一个 token,还借助主网络之上的小型额外预测模块,预测更靠后的一个或多个 token。
 
 **起源。** Gloeckle 等(Meta),"Better & Faster Large Language Models via Multi-token Prediction"(2024)把 MTP 作为训练目标进行了研究;DeepSeek-V3(2024 年 12 月)在前沿规模模型中使用了 MTP 目标。
 
@@ -80,7 +80,7 @@ EAGLE-3 做了两处改动:
 
 ## 另一条路线:扩散语言模型的并行解码
 
-上述所有方法都保留一个自回归目标模型,只改变产生其 token 的*过程*,这正是输出分布得以精确保持的原因。**扩散语言模型(diffusion language model,dLLM)**追求的是同一个目标——每次昂贵的模型调用产出不止一个 token——但改变的是*模型本身*。dLLM 从一段完全被遮盖(空白)的位置开始,在若干轮细化步骤中并行地填充其中许多位置,思路与图像扩散模型一脉相承(见 [diffusion-models.md](../04-generative-models/diffusion-models.md))。由于细化步数可以少于 token 数,按每个 token 计算的生成速度可以快得多。
+上述所有方法都保留一个自回归目标模型,只改变产生其 token 的*过程*,这正是输出分布得以精确保持的原因。<strong>扩散语言模型(diffusion language model,dLLM)</strong>追求的是同一个目标——每次昂贵的模型调用产出不止一个 token——但改变的是*模型本身*。dLLM 从一段完全被遮盖(空白)的位置开始,在若干轮细化步骤中并行地填充其中许多位置,思路与图像扩散模型一脉相承(见 [diffusion-models.md](../04-generative-models/diffusion-models.md))。由于细化步数可以少于 token 数,按每个 token 计算的生成速度可以快得多。
 
 实例:LLaDA(一个开放的 8B 掩码扩散语言模型,2025)、Inception Labs 的 Mercury(2025),以及 Google 的 Gemini Diffusion(2025 年 5 月发布的实验性模型)。Mercury 2(2026 年 2 月)被宣传为首个具备推理能力的 dLLM,速度约每秒 1,000 个 token——这是厂商的说法,而非独立测量。
 

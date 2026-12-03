@@ -59,7 +59,7 @@ objective = 𝔼[reward_model_score] − β · D_KL(policy ‖ SFT_model)
 
 ### GRPO——一种因推理而走红的更简单的 RL 算法
 
-为了对现状有准确的认识，值得了解：经典 RLHF 使用 PPO，它需要在策略之外再训练一个独立的**价值模型（value model）**（即"评论家（critic）"——见 [policy-gradient-methods.md](../07-reinforcement-learning/policy-gradient-methods.md)）来估计每个部分回复有多好，这大致让需要训练的模型所占内存翻倍。**GRPO（Group Relative Policy Optimization，组相对策略优化）**由 DeepSeek 在 DeepSeekMath（2024）中提出，在 DeepSeek-R1（2025 年 1 月）中被大规模使用，此后被广泛采用（尤其是面向推理的训练——见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)）。它用一个简单的技巧去掉了独立的价值模型：对每个提示，采样一*组*若干条回复，全部打分，然后把这组的*平均*分作为衡量每条回复的基线（比组平均好的回复得到正的学习信号，比组平均差的得到负的）。"把每个答案与其兄弟答案的平均水平相比"这一做法，用一个廉价的即时统计量取代了学习型评论家的工作。回报是一个明显更简单、更省内存的 RL 循环，这让基于可验证奖励的大规模 RL（见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)）更加可行——GRPO 是与 2024-2025 年强大开放推理模型浪潮联系最紧密的算法之一。
+为了对现状有准确的认识，值得了解：经典 RLHF 使用 PPO，它需要在策略之外再训练一个独立的**价值模型（value model）**（即"评论家（critic）"——见 [policy-gradient-methods.md](../07-reinforcement-learning/policy-gradient-methods.md)）来估计每个部分回复有多好，这大致让需要训练的模型所占内存翻倍。<strong>GRPO（Group Relative Policy Optimization，组相对策略优化）</strong>由 DeepSeek 在 DeepSeekMath（2024）中提出，在 DeepSeek-R1（2025 年 1 月）中被大规模使用，此后被广泛采用（尤其是面向推理的训练——见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)）。它用一个简单的技巧去掉了独立的价值模型：对每个提示，采样一*组*若干条回复，全部打分，然后把这组的*平均*分作为衡量每条回复的基线（比组平均好的回复得到正的学习信号，比组平均差的得到负的）。"把每个答案与其兄弟答案的平均水平相比"这一做法，用一个廉价的即时统计量取代了学习型评论家的工作。回报是一个明显更简单、更省内存的 RL 循环，这让基于可验证奖励的大规模 RL（见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)）更加可行——GRPO 是与 2024-2025 年强大开放推理模型浪潮联系最紧密的算法之一。
 
 **改进（2025）。** 大规模运行 GRPO 暴露出一些具体弱点，2025 年的三篇论文成为标准修复方案：**DAPO**（字节跳动 Seed）只抬高裁剪上界（"clip-higher"），使稀有但有益的词元仍能被提升；丢弃那些回复全对或全错的提示组（它们不携带任何学习信号）；并在词元层面而不是按回复对损失取平均。**Dr. GRPO** 去掉了 GRPO 的按回复长度归一化和按组标准差归一化——前者会把模型推向更长的错误答案，后者会给太简单或太难的问题过高的权重。**GSPO**（Qwen 团队）按*序列*而不是按词元计算重要性比率并进行裁剪，更加稳定，对混合专家（MoE）模型尤其如此。每一种方法的直观解释和公式见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)；它们与 PPO 裁剪的联系见 [policy-gradient-methods.md](../07-reinforcement-learning/policy-gradient-methods.md)。
 
@@ -106,7 +106,7 @@ objective = 𝔼[reward_model_score] − β · D_KL(policy ‖ SFT_model)
 本文件开头的三阶段示意图，仍是理解*偏好*对齐的正确心智模型，但到 2026 年末，它只是一条更长的后训练流水线中的一部分。有三项进展值得了解；前两项在 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md) 中有深入介绍。
 
 - **可验证奖励强化学习（RLVR）与推理模型。** 从 OpenAI 的 o1（2024 年 9 月）开始，再由 DeepSeek-R1（2025 年 1 月）公开并使之可复现，各实验室加入了大规模 RL 阶段，其奖励来自对答案的自动检查（数学答案、单元测试），而不是学习型奖励模型。结果就是**推理模型（reasoning model）**：一种被训练成在回答前先写出一段长思维链的模型，其准确率随推理时更多的"思考"（测试时计算）而提升。推理模型如今已是默认的产品形态，而在工具与代码环境中进行的智能体 RL 则把同样的思路扩展到多步任务上。
-- **用在策略蒸馏整合专家模型。** 2026 年的流水线（据技术报告报道，并由 Lambert 与 Timbers 在 2026 年 6 月的综述中梳理）通常不做一次混合 RL 运行，而是先训练若干领域专家 RL 模型——数学、代码、智能体、通用对话——再通过**多教师在策略蒸馏（multi-teacher on-policy distillation）**把它们合并进一个学生模型：学生生成自己的回复，由相应的专家对每个词元打分。本文件中的基于偏好的方法（RLHF、DPO、RLAIF、Constitutional AI）仍留在流水线中，负责那些任何验证器都无法检查的行为——语气、有用性、拒答、需要判断力的场合。
+- **用在策略蒸馏整合专家模型。** 2026 年的流水线（据技术报告报道，并由 Lambert 与 Timbers 在 2026 年 6 月的综述中梳理）通常不做一次混合 RL 运行，而是先训练若干领域专家 RL 模型——数学、代码、智能体、通用对话——再通过<strong>多教师在策略蒸馏（multi-teacher on-policy distillation）</strong>把它们合并进一个学生模型：学生生成自己的回复，由相应的专家对每个词元打分。本文件中的基于偏好的方法（RLHF、DPO、RLAIF、Constitutional AI）仍留在流水线中，负责那些任何验证器都无法检查的行为——语气、有用性、拒答、需要判断力的场合。
 - **对具备网络攻击能力的模型实行受限发布（据报道）。** 2026 年，前沿实验室开始因其最强模型具备进攻性网络安全能力，而对这些模型的发布进行限制或分阶段开放——例如最初只向经过审核的网络防御人员开放访问；据报道，Google 和 Anthropic 的模型都采取了这种做法。随后，美国于 2026 年 6 月 2 日发布了一项关于前沿 AI 与网络安全的行政命令（据报道）。对本文件而言，要点是：训练阶段的对齐（拒答训练、RLHF、宪法）塑造的是模型在被要求时*愿意*做什么，却无法可靠地去除模型已经学到的某种两用*能力*。发布限制是一种部署端的管控手段，它是对上述方法的补充，而非替代。
 
 ## 与其他算法的关系

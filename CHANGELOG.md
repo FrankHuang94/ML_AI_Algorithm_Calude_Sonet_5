@@ -22,7 +22,7 @@ A follow-up pass to the November 2026 v3 update, adding developments from Januar
 **Glossary and housekeeping**
 - Glossary 147 → 154 terms: Attention Residuals, Conditional memory (Engram), Kimi Delta Attention, Latent reasoning, LatentMoE, NoPE, Quantization-aware training.
 - Currency notes in README and `scope-and-methodology.md` moved to December 2026.
-- Chinese translation: 20 garbled machine-translated file titles corrected (they also appeared in the PDF table of contents); section order of the Chinese `algorithm-comparison-master.md` aligned with the English file; the Chinese PDF regenerated.
+- Chinese translation: 20 garbled machine-translated file titles corrected (they also appeared in the PDF table of contents); 433 bold spans that did not render (Markdown's emphasis rules fail when `**` sits next to full-width Chinese punctuation, leaving literal asterisks on GitHub and in the PDF) converted to `<strong>` tags, verified with pandoc to leave the text unchanged; two garbled paragraphs (in `cnn-family.md` and `autoregressive-generation.md`) retranslated; section order of the Chinese `algorithm-comparison-master.md` aligned with the English file; the Chinese PDF regenerated.
 - Internal links re-verified in both trees; English/Chinese structure parity (headings, code fences, table rows) checked for every docs file.
 
 ## v3 — Currency update to November 2026

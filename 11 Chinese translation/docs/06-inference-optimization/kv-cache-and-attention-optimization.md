@@ -4,7 +4,7 @@
 
 ## 从零解释 KV cache
 
-**为什么自回归生成需要它。** 回顾 [autoregressive-generation.md](../04-generative-models/autoregressive-generation.md):逐个 token 生成文本,意味着要反复运行模型,每次都多处理一个追加到序列末尾的新 token。再回顾 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md):在某个位置计算自注意力,需要该位置的**查询(query)**向量,以及从开头到该位置(含)*每一个*位置的**键(key)**和**值(value)**向量。
+**为什么自回归生成需要它。** 回顾 [autoregressive-generation.md](../04-generative-models/autoregressive-generation.md):逐个 token 生成文本,意味着要反复运行模型,每次都多处理一个追加到序列末尾的新 token。再回顾 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md):在某个位置计算自注意力,需要该位置的<strong>查询(query)</strong>向量,以及从开头到该位置(含)*每一个*位置的<strong>键(key)</strong>和<strong>值(value)</strong>向量。
 
 **朴素而浪费的做法。** 如果不做任何缓存,每生成一个新 token,都要把序列中*所有*先前位置的键和值向量从头重新算一遍——尽管这些较早 token 的键和值一经算出就不会再变(它们只取决于这些较早的 token 本身,而这些 token 一旦生成就固定了)。对长度为 n 的序列,n 步生成的总工作量大约按 n² 增长——大量重复计算之前步骤早已算过的东西。
 
@@ -131,7 +131,7 @@ v_t^(i)    = W_upV^(i) · c_t        (value for head i, rebuilt from the latent)
 
 ## 稀疏注意力:DeepSeek 稀疏注意力(DSA)
 
-**名称与定义。** 稀疏注意力让每个查询只关注过去 token 中*被选出的一个子集*,而不是全部。DeepSeek 稀疏注意力(DeepSeek Sparse Attention,DSA)*针对每个查询、依据内容*来挑选这个子集,所用的是一个名为**闪电索引器(lightning indexer)**的低成本打分模块。
+**名称与定义。** 稀疏注意力让每个查询只关注过去 token 中*被选出的一个子集*,而不是全部。DeepSeek 稀疏注意力(DeepSeek Sparse Attention,DSA)*针对每个查询、依据内容*来挑选这个子集,所用的是一个名为<strong>闪电索引器(lightning indexer)</strong>的低成本打分模块。
 
 **起源。** DeepSeek-V3.2-Exp(2025 年 9 月)和 DeepSeek-V3.2(2025 年 12 月)。更早的稀疏注意力工作(Sparse Transformer、Longformer、BigBird,2019–2020)大多采用*固定*模式(窗口、步长、少量全局 token),而不是基于内容的选择。
 
