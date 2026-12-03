@@ -13,7 +13,8 @@
 | 全量微调 vs. PEFT | 最高任务性能 vs. 大幅降低的计算/内存 | [finetuning-and-peft.md](../05-training-methodology/finetuning-and-peft.md) |
 | RLHF vs. DPO | 可复用的奖励模型 + 细粒度 RL 控制 vs. 简单/稳定 | [rlhf-and-alignment.md](../05-training-methodology/rlhf-and-alignment.md) |
 | MoE vs. 稠密架构 | 更大的总容量 vs. 额外的路由/服务复杂度 | [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md) |
-| 训练精度（BF16 → FP8 → FP4） | 更少的内存/带宽和更快的矩阵乘法 vs. 更多的数值工程（缩放、离群值处理） | [quantization.md](../06-inference-optimization/quantization.md)、[pretraining-strategies.md](../05-training-methodology/pretraining-strategies.md) |
+| 训练精度（BF16 → FP8 → FP4） | 更少的内存/带宽和更快的矩阵乘法 vs. 更多的数值工程（缩放、离群值处理）；4 位如今已用于生产级训练（2026 年 Nemotron 3 Ultra 的 NVFP4 预训练、Kimi K3 的 MXFP4 量化感知训练） | [quantization.md](../06-inference-optimization/quantization.md)、[pretraining-strategies.md](../05-training-methodology/pretraining-strategies.md) |
+| 条件记忆（conditional memory，Engram 式 N-gram 查找表） | 同等知识容量下更少的 FLOPs（用廉价的哈希查表取出预存的 N-gram 嵌入，代替计算） vs. 放在廉价主机（CPU）内存中的超大表（作者报告 1000 亿参数的表开销 <3%），以及一个新的决策：如何在专家与记忆之间分配容量（尚属早期，主要是作者自己的结果） | [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md) |
 | RL 后训练 vs. 在线策略蒸馏 | 通过探索发现新行为 vs. 来自现有教师的更稠密、更便宜的逐 token 信号 | [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)、[pruning-and-distillation.md](../06-inference-optimization/pruning-and-distillation.md) |
 
 **Chinchilla 时代的框架（见 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) 和 [pretraining-strategies.md](../05-training-methodology/pretraining-strategies.md)）：** 对于固定的训练计算预算，模型规模与数据规模之间的分配本身就是一个成本决策，而不是可以随意设定的变量——在相同总计算成本下，用更多数据训练一个更小的模型，可以追平甚至超过用相应更少数据训练的更大模型，而且得到的模型之后*服务*起来更便宜（见下文推理成本）——这就是为什么自 2022 年以来，现实中的预训练决策常常把数据量推到严格计算最优点之外：多花一点预训练计算，换取显著更低的长期推理成本。
@@ -36,7 +37,7 @@
 
 ## 这些杠杆在实践中如何叠加
 
-正如 [06-inference-optimization](../06-inference-optimization/) 各文件所描述的，一个现实的生产级 LLM 服务栈通常会同时组合其中若干项，而不是只选一项：一个按 Chinchilla 思路（或超越 Chinchilla、考虑服务成本）进行数据扩展训练的模型 → 量化到 4-8 位用于部署（到 2026 年末，越来越多地采用有原生硬件支持的 FP8 或块缩放 FP4 格式）→ 使用 GQA 或 MLA 提供服务，可能还带有稀疏注意力或混合线性注意力层（这些是在预训练时做出的架构选择）→ 采用 PagedAttention 式的 KV 缓存管理和前缀缓存 → 使用连续批处理，在大规模下还把预填充和解码拆分到不同的 GPU 池上 → 最上层再叠加投机解码（通常借助模型自身的 MTP 或 EAGLE 式草稿头）。每一层都针对总成本方程的不同部分（模型大小、内存占用、批处理并发、顺序调用次数），本仓库对 vLLM 和 TensorRT-LLM 的介绍（见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）反映的正是这种组合式的技术栈，而不是某一种万能技术。
+正如 [06-inference-optimization](../06-inference-optimization/) 各文件所描述的，一个现实的生产级 LLM 服务栈通常会同时组合其中若干项，而不是只选一项：一个按 Chinchilla 思路（或超越 Chinchilla、考虑服务成本）进行数据扩展训练的模型 → 量化到 4-8 位用于部署（到 2026 年末，越来越多地采用有原生硬件支持的 FP8 或块缩放 FP4 格式；而且模型也越来越多地直接*针对*其部署格式进行训练——如 Nemotron 3 Ultra 的 NVFP4 预训练、Kimi K3 的 MXFP4 量化感知训练——NVIDIA Vera Rubin 等新硬件也以 NVFP4 来标称其主打吞吐量，这属于厂商说法）→ 使用 GQA 或 MLA 提供服务，可能还带有稀疏注意力或混合线性注意力层（这些是在预训练时做出的架构选择）→ 采用 PagedAttention 式的 KV 缓存管理和前缀缓存 → 使用连续批处理，在大规模下还把预填充和解码拆分到不同的 GPU 池上 → 最上层再叠加投机解码（通常借助模型自身的 MTP 或 EAGLE 式草稿头）。每一层都针对总成本方程的不同部分（模型大小、内存占用、批处理并发、顺序调用次数），本仓库对 vLLM 和 TensorRT-LLM 的介绍（见 [serving-and-batching.md](../06-inference-optimization/serving-and-batching.md)）反映的正是这种组合式的技术栈，而不是某一种万能技术。
 
 ## 推理模型带来的转变：推理计算成为一条扩展轴
 

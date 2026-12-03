@@ -24,7 +24,7 @@
 - **嵌套学习（Nested Learning）与 Hope 架构**（谷歌，NeurIPS 2025）。这一框架把模型看作一组嵌套的优化问题，各部分参数以不同频率更新——有的快（在上下文内适应），有的慢（只在训练中改变）——形成作者称为"连续记忆"（continuum memory）的一系列记忆时间尺度。Hope 是早先 Titans 架构的一个变体，报告了小规模（约7.6亿至13亿参数）的持续学习结果。
 - **测试时训练（test-time training）**——在*推理过程中*更新模型的部分权重，把输入本身当作训练信号，使模型适应眼前的文档或任务。原位测试时训练（In-Place Test-Time Training，字节跳动 Seed / 北京大学，ICLR 2026 口头报告）在推理时更新一个指定的"快速权重"子集。
 
-二者都尚未被证明能在前沿规模上解决持续学习问题；截至2026年11月，这一问题在前沿规模上仍未解决。
+二者都尚未被证明能在前沿规模上解决持续学习问题；截至2026年11月，这一问题在前沿规模上仍未解决。另一种意义上的"记忆"也在2026年成为一条架构维度：DeepSeek 的 Engram（2026年1月）增加了一张非常大的 N-gram 嵌入表，通过对最近若干词元做哈希在常数时间内查表，作为与 MoE 条件计算并列的*条件记忆*（conditional memory），并报告了在二者之间分配容量的 U 形规律（见 [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md)）；它与模型其余部分一样在预训练中训练，因此并不属于持续学习。`[Projection]` 在2-5年内，记忆容量是否会成为一条单独预算的扩展维度，是一个合理的开放问题；本知识库并不假定这类查找表也会让持续学习变得更容易，因为这一点尚未得到证明。
 
 **`[Projection]`** 在2-5年内，实用的持续学习取得有意义的进展仍是可能的，其动力在于：能在不经过完整重训周期的情况下吸收新信息的模型，价值显而易见——但本知识库仍对"通用解决方案即将到来"的自信说法保持真正的怀疑。`[Projection]` 最可能的路径是渐进而分层的：把上述多时间尺度记忆和测试时训练的思路加以扩展，并与参数高效的更新方法（见 [finetuning-and-peft.md](../05-training-methodology/finetuning-and-peft.md)）以及检索相结合——对许多类型的新信息而言，检索根本无需更新权重。`[Projection]` 一个有用的早期标志是：出现一个前沿规模的模型，它在部署期间在某项任务上不断进步，*同时*可以证明其他方面的能力没有下降——而这恰恰是小规模结果目前还无法确立的性质。
 
@@ -32,7 +32,7 @@
 
 **有据可查——现已成为既定事实。** 2026年年中版把这一方向列为"新兴、正在积极研究"；更准确的描述是，它已经是一条确立的扩展维度。OpenAI 的 o1（2024年9月）是第一个被广泛部署的"推理模型"——一种（主要通过强化学习）训练出来、在作答前先生成一长串中间推理的模型——它表明，在推理时允许模型使用更多"思考"词元，准确率会持续提高。DeepSeek-R1（2025年1月）以基于可验证奖励的强化学习公开复现了这套方法，R1-Zero 更表明，在基座模型上直接做强化学习、无需监督微调，就能涌现出长思维链（见 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)）。2025年7月，Google DeepMind 和 OpenAI 的实验性推理模型报告在国际数学奥林匹克竞赛中达到金牌水平。2026年年中版关于"系统将学会判断一个问题值得投入*多少*计算"的预测，也已在系统层面部分实现：GPT-5（2025年8月）会在快速模式和推理模式之间进行路由。这一维度是对 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) 中预训练扩展定律的补充，而非替代。
 
-**仍未解决的问题。** "更多推理计算有帮助"这一点已有定论。仍未解决的是：这种权衡的精确定量形式与极限（收益在多远之后趋于平缓，以及在不同领域中如何变化）；在固定预算下，如何在更大的预训练模型和更多思考之间分配；以及测试时计算能在多大程度上迁移到没有自动检查器的领域。
+**仍未解决的问题。** "更多推理计算有帮助"这一点已有定论。仍未解决的是：这种权衡的精确定量形式与极限（收益在多远之后趋于平缓，以及在不同领域中如何变化）；在固定预算下，如何在更大的预训练模型和更多思考之间分配；以及测试时计算能在多大程度上迁移到没有自动检查器的领域。一个更新的、仍处于研究阶段的问题是：推理是否非得以词元形式写出来？*潜在推理*（latent reasoning）方法训练模型改为在连续的隐藏向量中推理（例如 Meta 的 Coconut，2024年12月，以及2026年末的若干论文），可能更高效，但也更难监控（见 [open-problems.md](open-problems.md)）。
 
 **`[Projection]`** 在2-5年内，本知识库预计自适应分配将从模式间的粗粒度路由，走向单个模型内部更细粒度的控制——在同一任务中，对难的步骤多加斟酌，对容易的步骤少花力气。`[Projection]` 测试时计算的重心预计将从单个难题（竞赛数学）转向长时程的智能体任务，在这类任务中，"思考"包括执行操作、检查结果和重试，因此测试时扩展与智能体可靠性（见 [open-problems.md](open-problems.md)）会越来越成为同一个问题。`[Projection]` 领域最终能否得到与预训练扩展定律同样具有预测力的测试时扩展定律，在本知识库看来，仍是一个真正悬而未决的经验问题。
 
@@ -60,4 +60,5 @@
 - OpenAI，o1（2024年9月）与 GPT-5（2025年8月）；DeepSeek-AI，*DeepSeek-R1*（2025年）；Google DeepMind 与 OpenAI 的 IMO 2025 金牌水平结果（2025年7月，由各实验室报告）。
 - Qwen 团队，Qwen3-Next（2025年）、Qwen3.5（2026年，据报道）与门控注意力（NeurIPS 2025）；月之暗面（Moonshot AI），Kimi Linear（2025年）；NVIDIA，Nemotron-H / Nemotron Nano 2（2025年）；AI21，Jamba（2024年）；DeepSeek-AI，DeepSeek-V3.2（2025年）与 DeepSeek-V4（2026年，据报道）。
 - Google Research，*Nested Learning* 与 Hope 架构（NeurIPS 2025）；字节跳动 Seed / 北京大学，*In-Place Test-Time Training*（ICLR 2026）。
+- DeepSeek-AI 与北京大学，"Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models"，arXiv 2601.07372（2026年）[Engram]；Hao 等（Meta），"Training Large Language Models to Reason in a Continuous Latent Space"（Coconut，2024年12月）。
 - 本文件的 `[Projection]` 判断是作者自己的合理外推，与上文以及 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)、[finetuning-and-peft.md](../05-training-methodology/finetuning-and-peft.md) 和 [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md) 中作为其依据的、有来源的现状陈述明确区分开来。

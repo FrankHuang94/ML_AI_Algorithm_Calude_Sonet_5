@@ -202,6 +202,8 @@ flowchart TD
 
 RLVR with GRPO-family algorithms is a standard post-training stage for frontier and open-weight models alike, and reasoning models — trained to spend variable test-time compute — are the default product shape rather than a special mode. Agentic RL in tool and code environments is where much of the remaining capability work is focused, with RL environments treated as a strategic asset. Preference-based methods (RLHF, DPO, AI feedback) remain necessary for the large fraction of behavior that has no automatic check. The newest layer, multi-teacher on-policy distillation, is how labs consolidate many specialist RL runs into one model; it is widely reported but, as of late 2026, documented mostly in technical reports rather than controlled independent studies.
 
+**Emerging (research-stage): latent reasoning.** Everything above assumes the model reasons by writing its chain of thought as ordinary tokens. A line of research asks whether it could instead reason in a *continuous latent space* — feeding its own hidden state (a vector) back in as the next input, rather than committing to one discrete token at each step. Meta's Coconut ("Chain of Continuous Thought"; Hao et al., December 2024) is the best-known early example, and several late-2026 arXiv papers pursue the idea (e.g., arXiv 2611.40388, November 2026). The hoped-for gain is efficiency: a vector is not forced to commit to a single token, so fewer, richer reasoning steps may suffice. The price is that the reasoning is no longer human-readable text, which gives up much of the interpretability and *monitorability* of a written chain of thought (the ability to inspect what the model "thought" before answering; see [open-problems.md](../09-roadmaps/open-problems.md)). As of late 2026 this is research-stage, and this file is not aware of production reasoning models trained this way.
+
 ## Relationship to other algorithms
 
 - The full RLHF training pipeline this file maps RL theory onto is covered end to end in [rlhf-and-alignment.md](../05-training-methodology/rlhf-and-alignment.md) — read that file for the pipeline, this file for the RL-theory framing underneath it and the 2024-2026 reasoning-RL developments.
@@ -227,3 +229,5 @@ RLVR with GRPO-family algorithms is a standard post-training stage for frontier 
 - Thinking Machines Lab, "On-Policy Distillation" (blog post, 2025)
 - Lambert & Timbers, survey of LLM post-training practice (June 2026) [multi-teacher on-policy distillation as the 2026 frontier pattern]
 - GLM-5 and NVIDIA Nemotron 3 Ultra technical reports (2026) [staged pipelines with cross-stage distillation; >10-teacher on-policy distillation — reported]
+- Hao et al. (Meta), "Training Large Language Models to Reason in a Continuous Latent Space" (December 2024) [Coconut — latent reasoning]
+- arXiv 2611.40388 (November 2026) [example of late-2026 latent-reasoning research]

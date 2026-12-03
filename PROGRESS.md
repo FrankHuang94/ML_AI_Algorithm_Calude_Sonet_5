@@ -2,7 +2,7 @@
 
 ## Status: BUILD COMPLETE + v2 REVIEW PASS + v3 CURRENCY UPDATE (NOVEMBER 2026) + v3.1 REFRESH (DECEMBER 2026) COMPLETE
 
-The v3.1 refresh (see CHANGELOG "v3.1 — Refresh to early December 2026") added the developments of January–early December 2026 that v3 had not covered: Engram conditional memory, Attention Residuals, LatentMoE, Kimi K3 / K3.1 Pro, Nemotron 3 Ultra (NVFP4 pretraining at 550B), Vera Rubin, and the late-2026 staged frontier releases (GPT-6, Gemini 4, Claude Fable/Mythos 5.2). Glossary at 154 terms. Chinese mirror updated, the Chinese PDF regenerated, and 19 garbled Chinese file titles fixed. Internal links re-verified in both trees.
+The v3.1 refresh (see CHANGELOG "v3.1 — Refresh to early December 2026") added the developments of January–early December 2026 that v3 had not covered: Engram conditional memory, Attention Residuals, LatentMoE, Kimi K3 / K3.1 Pro, Nemotron 3 Ultra (NVFP4 pretraining at 550B), Vera Rubin, and the late-2026 staged frontier releases (GPT-6, Gemini 4, Claude Fable/Mythos 5.2). Glossary at 154 terms. Chinese mirror updated, the Chinese PDF regenerated, and 20 garbled Chinese file titles fixed. Internal links re-verified in both trees.
 
 **Still open:** the body text of the Chinese files that neither v3 nor v3.1 touched remains low-quality machine translation (see the v3 note below).
 

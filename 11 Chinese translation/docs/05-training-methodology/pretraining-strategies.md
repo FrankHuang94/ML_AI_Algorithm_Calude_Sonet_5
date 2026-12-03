@@ -1,4 +1,4 @@
-# 预训策略
+# 预训练策略
 
 预训是 (通常是巨大的) 初步培训阶段,[finetuning-and-peft.md](finetuning-and-peft.md)) 或调整工作 (见[rlhf-and-alignment.md](rlhf-and-alignment.md)根据"规模化法"的做法,决定要花多少计算时间用于模型大小与数据.
 

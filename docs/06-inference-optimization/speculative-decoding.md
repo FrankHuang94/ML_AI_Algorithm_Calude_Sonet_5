@@ -68,7 +68,7 @@ EAGLE-3 makes two changes:
 
 **How it differs from Medusa.** Medusa's heads are bolted on *after* training, and each predicts its offset independently from the same hidden state. An MTP module is trained *jointly* with the model from the start, and in DeepSeek-V3's design the modules are chained sequentially — each builds on the previous depth's representation rather than predicting independently — keeping the causal chain intact. The practical upshot: the drafter is a free by-product of pretraining and is automatically matched to the target model.
 
-**Status.** Used in the DeepSeek line; how much speedup it delivers depends, as always, on the acceptance rate for the workload.
+**Status.** Used in the DeepSeek line; NVIDIA's Nemotron 3 Ultra (June 2026) is another 2026 example, released with MTP layers built in specifically for native speculative decoding. How much speedup it delivers depends, as always, on the acceptance rate for the workload.
 
 ## Lookahead decoding
 
@@ -120,6 +120,7 @@ Per this repository's quality bar, this section deliberately avoids stating prec
 - Li et al., "EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test" (2025)
 - Gloeckle et al., "Better & Faster Large Language Models via Multi-token Prediction" (2024)
 - DeepSeek-AI, "DeepSeek-V3 Technical Report" (2024) [MTP objective; MTP module reusable for speculative decoding]
+- NVIDIA, "Nemotron 3 Ultra" technical report (June 2026) [MTP layers for native speculative decoding]
 - Nie et al., "Large Language Diffusion Models" (2025) [LLaDA]
 - Inception Labs, Mercury (2025) and Mercury 2 (Feb 2026) announcements [throughput figures are vendor claims]
 - Google DeepMind, Gemini Diffusion (experimental, announced May 2025)

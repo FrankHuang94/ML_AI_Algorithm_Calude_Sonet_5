@@ -68,7 +68,7 @@ EAGLE-3 做了两处改动:
 
 **与 Medusa 的区别。** Medusa 的预测头是在训练*之后*才加装上去的,每个头都从同一个隐藏状态出发、各自独立地预测自己负责的偏移位置。MTP 模块则从一开始就与模型*联合*训练;在 DeepSeek-V3 的设计中,这些模块按顺序串联——每一个都建立在前一深度的表示之上,而非独立预测——从而保持了因果链的完整。实际效果是:起草器成了预训练的免费副产品,并且自动与目标模型相匹配。
 
-**状态。** 已用于 DeepSeek 系列;与往常一样,它能带来多少加速取决于具体负载下的接受率。
+**状态。** 已用于 DeepSeek 系列;NVIDIA 的 Nemotron 3 Ultra(2026 年 6 月)是 2026 年的又一个例子,发布时就内置了专门用于原生投机解码的 MTP 层。与往常一样,它能带来多少加速取决于具体负载下的接受率。
 
 ## 前瞻解码(Lookahead decoding)
 
@@ -120,6 +120,7 @@ EAGLE-3 做了两处改动:
 - Li et al., "EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test" (2025)
 - Gloeckle et al., "Better & Faster Large Language Models via Multi-token Prediction" (2024)
 - DeepSeek-AI, "DeepSeek-V3 Technical Report" (2024) [MTP 目标;MTP 模块可复用于投机解码]
+- NVIDIA, "Nemotron 3 Ultra" 技术报告 (2026 年 6 月) [用于原生投机解码的 MTP 层]
 - Nie et al., "Large Language Diffusion Models" (2025) [LLaDA]
 - Inception Labs, Mercury (2025) 与 Mercury 2 (2026 年 2 月) 发布信息 [吞吐量数字为厂商说法]
 - Google DeepMind, Gemini Diffusion (实验性,2025 年 5 月发布)

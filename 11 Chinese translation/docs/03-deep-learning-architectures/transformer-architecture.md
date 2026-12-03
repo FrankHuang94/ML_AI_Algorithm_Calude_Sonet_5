@@ -1,6 +1,6 @@
 # Transformer架构
 
-这是本知识库的基石文件。本库其他地方讨论的几乎所有大模型——[rlhf-and-alignment.md](../05-training-methodology/rlhf-and-alignment.md) 中的每一个 LLM、[04-generative-models](../04-generative-models/) 中涉及文本(以及越来越多地涉及图像/视频/音频)的每一个生成模型,以及 [06-inference-optimization](../06-inference-optimization/) 中的大多数推理优化技术——都是 Transformer 或其直接改编。本文件从第一性原理出发逐步构建这一机制:自注意力,然后是多头注意力,然后是位置编码,然后是三种主要布局变体(编码器-解码器、仅编码器、仅解码器)、pre-LN 与 post-LN 之争、对 2025-2026 年模块改进(门控注意力、局部/全局注意力、超连接)的简要介绍、从 2017 年原始论文到当今前沿模型的历史谱系,以及把架构选择与算力和数据预算联系起来的扩展定律(scaling laws)。
+这是本知识库的基石文件。本库其他地方讨论的几乎所有大模型——[rlhf-and-alignment.md](../05-training-methodology/rlhf-and-alignment.md) 中的每一个 LLM、[04-generative-models](../04-generative-models/) 中涉及文本(以及越来越多地涉及图像/视频/音频)的每一个生成模型,以及 [06-inference-optimization](../06-inference-optimization/) 中的大多数推理优化技术——都是 Transformer 或其直接改编。本文件从第一性原理出发逐步构建这一机制:自注意力,然后是多头注意力,然后是位置编码,然后是三种主要布局变体(编码器-解码器、仅编码器、仅解码器)、pre-LN 与 post-LN 之争、对 2025-2026 年模块改进(门控注意力、局部/全局注意力、超连接、注意力残差)的简要介绍、从 2017 年原始论文到当今前沿模型的历史谱系,以及把架构选择与算力和数据预算联系起来的扩展定律(scaling laws)。
 
 ## 为什么需要注意
 
@@ -107,7 +107,7 @@ PE(pos, 2i+1) = cos(pos / 10000^(2i/d))
 - **起源.**苏及其他研究人员"RoFormer:增强转变器与旋转位置嵌入" (2021).
 - **核心机制.**转换为 输入嵌入式,*旋转*在计算注意点产品之前,查询和关键向量 (以维对,被视为2D平面) 按与其在序列中的位置相比例的角度进行.
 - **为什么这很重要.**这种结构具有优雅的特性:在位置m的查询和位置n的键之间,两者都被 RoPE 旋转后,最终只依赖于它们的点数.*相对*这给了"相对位置意识",而非其绝对位置.这只暗示了突形编码的确切,数学上清洁的形式,并且往往更好地将其概括到训练中看到的序列长度之外 (这是一个重要的实践属性,因为生产LLM通常被要求处理比最初训练的较长的文本) 虽然远远超越训练长度仍然通常需要额外的技术 (旋转频率的插入/抽插方案) 才能在实践中运作良好.
-- **现状。** 截至 2026 年末,RoPE 是大多数现代开放权重模型和前沿 LLM 的默认位置编码方案,在大规模语言模型预训练中已取代了正弦位置编码和简单的可学习位置编码。
+- **现状。** 截至 2026 年末,RoPE 是大多数现代开放权重模型和前沿 LLM 的默认位置编码方案,在大规模语言模型预训练中已取代了正弦位置编码和简单的可学习位置编码。一个值得注意的例外是**无位置编码(NoPE,no positional encoding)**:Moonshot 的 Kimi Linear 和 Kimi K3 混合模型在任何一层都不使用显式的位置信号,而是依靠按顺序读取词元的循环式线性注意力层来携带顺序信息;见 [state-space-models.md](state-space-models.md)。
 
 ## 编码-解码器,仅编码和仅解码器架构
 
@@ -179,11 +179,31 @@ o = SDPA(Q, K, V) ⊙ σ(x · W_g)
 
 **mHC——流形约束超连接(Manifold-Constrained Hyper-Connections)**(DeepSeek,2025 年 12 月 / 2026 年 1 月)把流混合矩阵约束为**双随机矩阵(doubly stochastic)**:所有元素非负,且每一行、每一列之和都为 1(所有这类矩阵构成的集合称为 Birkhoff 多胞形)。该约束通过 **Sinkhorn 归一化**来实现——交替地把行和列重新缩放到和为 1,重复几次即可。为什么这有帮助:双随机矩阵只会在各条流之间*重新分配*信号——类似于洗牌加取平均——所以它既不会让总量爆炸,也不会把它缩向零;双随机矩阵的乘积仍是双随机矩阵,因此堆叠很多层后依然表现良好;而单位矩阵本身就是双随机矩阵,所以普通残差连接仍作为特例保留下来。DeepSeek 报告称,mHC 在大规模下保持了普通残差的训练稳定性,同时保留了多流的好处;它也是 DeepSeek-V4 架构的一部分(据报道,2026 年 4 月)。它能否在 DeepSeek 之外成为标准,仍是未知数。
 
+### 注意力残差(Attention Residuals,AttnRes)
+
+**问题。** 把 pre-LN 残差连接沿深度方向展开,第 l 层的输入就只是它之前所有内容的总和:词嵌入加上每个更早层的输出,每一项都以固定权重 1 相加。这带来两个副作用。随着层数叠加,隐藏状态的数值幅度往往越来越大,于是每一层各自的贡献在这个不断变大的总和中所占的比例越来越小——即被"稀释"了。而且没有哪一层能选择要"听"谁的:一个深层即使主要需要(比如)第 5 层的输出,收到的也仍是同样不加权的总和。
+
+**机制。** 注意力残差(Kimi 团队,2026 年 3 月)用*跨深度*的 softmax 注意力取代这个固定求和。更早各层的输出被当作一个短序列,每一层都对它们做注意力——就像词元注意力关注更早的词元一样,只不过沿的是深度轴而非序列轴:
+
+```
+标准残差:    h_l = v_0 + v_1 + … + v_{l-1}            (每个权重都固定为 1)
+注意力残差:  h_l = Σ_{i<l} α_{l,i} · v_i
+             α_{l,·} = softmax_i( q_l · v_i )          (q_l:每层一个可学习的 query 向量)
+
+v_0 = 词嵌入,v_i = 第 i 层的输出;省略了归一化等细节
+```
+
+逐项解读:由于 softmax 权重之和为 1,h_l 是更早各层输出的加权*平均*,而不是不断变大的总和,这使数值幅度受到控制;又由于 vᵢ 因词元而异,这些权重是依赖输入的——对某个词元,第 20 层可能主要依赖第 3 层,对另一个词元则可能主要依赖第 18 层。query q_l 是一个可学习参数(称为"伪 query(pseudo-query)",因为它不像普通注意力的 query 那样由当前词元计算得到)。论文报告称,各层的输出幅度和梯度在深度方向上更加均匀。*完整(Full)* AttnRes 要为每个词元保留每个更早层的输出,因此额外内存随深度增长——对 L 层、宽度为 d 的模型,每个词元为 O(L·d)。*分块(Block)* AttnRes 把相邻的层分成 N 个块(N 远小于 L),只对各块的输出做注意力,把开销降到 O(N·d),同时保留了大部分收益;它是实用版本。
+
+**证据与采用。** 论文在 Kimi Linear(总参数 48B / 激活参数 3B,在 1.4T 词元上训练)上验证了 AttnRes。据 DeepLearning.AI 的 *The Batch* 报道,在更早的实验中,分块 AttnRes 用少约 20% 的训练算力就达到了标准残差基线的水平。Moonshot 在 Kimi K3(2026 年 7 月;见 [state-space-models.md](state-space-models.md))中采用了分块 AttnRes,据报道它使训练成本增加约 4%、推理成本增加约 2%(据 Sebastian Raschka 的架构笔记)。这些数字来自开发者本身和二手解读;大规模的独立复现仍然很少。
+
+**与 mHC 的对比。** 两种技术都在重新审视残差连接,但方向不同:mHC 把残差通路*拓宽*为多条由受约束矩阵混合的并行流,而 AttnRes 保留*单条*流,但让跨深度的求和变成可学习的、有选择性的。截至 2026 年末,两者能否在提出它们的实验室之外成为标准——或者两者能否互补——仍是开放问题。
+
 ## 谱系:从"Attention Is All You Need"到现代前沿模型
 
 **起源.**瓦斯瓦尼等人 (谷歌), "注意力是你需要的" (2017) 引入了上面描述的完整架构 (多头自注意,突形定位编码,编码器-解码器布局,LN后),最初是机器翻译.
 
-从这个起点出发,与本知识库最相关的谱系大致如下:仅编码器(BERT,2018)和仅解码器(GPT-1,2018)作为专门化变体分叉出来 → GPT 系列(GPT-2,2019;GPT-3,2020)证明,在不改变架构的情况下扩大仅解码器模型的参数量和训练数据,会产生越来越通用、具备少样本能力的行为 → 随着模型变深,pre-LN 成为标准 → RoPE(2021)取代了正弦/可学习位置编码 → 混合专家变体(见 [mixture-of-experts.md](mixture-of-experts.md))开始让参数量与每词元计算成本脱钩 → 分组查询注意力和多查询注意力(见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md))被采用,以降低长上下文模型的服务成本 → 到 2020 年代中期,各实验室的前沿模型在架构上都是使用 RoPE 和 pre-LN/RMSNorm 的仅解码器 Transformer(常带 MoE 层),它们之间的差异更多在于规模、训练数据和后训练方法(见 [05-training-methodology](../05-training-methodology/)),而非基础架构。这种趋同——许多实验室得出了非常相似的核心架构选择——本身就是该领域近期历史中一个显著且被广泛观察到的现象。自 2025 年以来,这种趋同在边缘处有所松动——门控注意力、局部/全局交错、压缩与稀疏注意力、混合线性注意力层以及多流残差(均见上一节或其链接)如今在各实验室之间有所不同——但"仅解码器、pre-norm、RoPE 加 MoE"的骨架仍是共同核心。
+从这个起点出发,与本知识库最相关的谱系大致如下:仅编码器(BERT,2018)和仅解码器(GPT-1,2018)作为专门化变体分叉出来 → GPT 系列(GPT-2,2019;GPT-3,2020)证明,在不改变架构的情况下扩大仅解码器模型的参数量和训练数据,会产生越来越通用、具备少样本能力的行为 → 随着模型变深,pre-LN 成为标准 → RoPE(2021)取代了正弦/可学习位置编码 → 混合专家变体(见 [mixture-of-experts.md](mixture-of-experts.md))开始让参数量与每词元计算成本脱钩 → 分组查询注意力和多查询注意力(见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md))被采用,以降低长上下文模型的服务成本 → 到 2020 年代中期,各实验室的前沿模型在架构上都是使用 RoPE 和 pre-LN/RMSNorm 的仅解码器 Transformer(常带 MoE 层),它们之间的差异更多在于规模、训练数据和后训练方法(见 [05-training-methodology](../05-training-methodology/)),而非基础架构。这种趋同——许多实验室得出了非常相似的核心架构选择——本身就是该领域近期历史中一个显著且被广泛观察到的现象。自 2025 年以来,这种趋同在边缘处有所松动——门控注意力、局部/全局交错、压缩与稀疏注意力、混合线性注意力层以及多流残差或注意力加权残差(均见上一节或其链接)如今在各实验室之间有所不同——但"仅解码器、pre-norm、RoPE 加 MoE"的骨架仍是共同核心。
 
 ## 扩展定律:Kaplan 等与 Chinchilla
 
@@ -204,7 +224,7 @@ o = SDPA(Q, K, V) ⊙ σ(x · W_g)
 ## 与其他算法的关系
 
 - 自注意力的 Q/K/V 机制是 Bahdanau/Luong 注意力的直接推广——见 [rnn-lstm-gru.md](rnn-lstm-gru.md)。
-- 残差连接和归一化层的一般性介绍见 [cnn-family.md](cnn-family.md) 和 [regularization-techniques.md](../01-foundations/regularization-techniques.md);本文件介绍的是它们在 Transformer 模块中的具体位置。
+- 残差连接和归一化层的一般性介绍见 [cnn-family.md](cnn-family.md) 和 [regularization-techniques.md](../01-foundations/regularization-techniques.md);本文件介绍的是它们在 Transformer 模块中的具体位置,以及对残差连接本身的近期改动(mHC、注意力残差)。
 - 在现代 MoE 架构中,混合专家路由插入的位置正是 Transformer 模块中的前馈子层——见 [mixture-of-experts.md](mixture-of-experts.md)。
 - 注意力在序列长度 n 上的 O(n²) 成本,是状态空间模型(见 [state-space-models.md](state-space-models.md))以及 [06-inference-optimization](../06-inference-optimization/) 中大部分内容(FlashAttention、KV 缓存管理、GQA/MQA、推测解码)的直接动机。
 - 更廉价的注意力变体(GQA/MQA、MLA、稀疏注意力)见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md);混合线性注意力/全注意力堆叠(Gated DeltaNet)见 [state-space-models.md](state-space-models.md)。
@@ -229,3 +249,7 @@ o = SDPA(Q, K, V) ⊙ σ(x · W_g)
 - DeepSeek-AI, "mHC: Manifold-Constrained Hyper-Connections"(2025 年 12 月 / 2026 年 1 月)
 - Sinkhorn, Knopp, "Concerning nonnegative matrices and doubly stochastic matrices"(1967)[Sinkhorn 归一化]
 - DeepSeek-AI, DeepSeek-V4 技术报告(2026 年 4 月,据报道)[mHC 投入生产]
+- Kimi 团队, "Attention Residuals"(arXiv 2603.15031,2026)[注意力残差;完整版与分块版;在 Kimi Linear 48B/3B、1.4T 词元上验证]
+- DeepLearning.AI, *The Batch*(2026)[分块 AttnRes 约节省 20% 训练算力;据报道]
+- S. Raschka, 关于 Kimi K3 架构的笔记(2026)[Kimi K3 中 AttnRes 的开销约为训练 4% / 推理 2%;据报道]
+- Moonshot AI, Kimi K3 模型卡(GitHub MoonshotAI/Kimi-K3,2026 年 7 月)[分块 AttnRes 投入生产;NoPE]
