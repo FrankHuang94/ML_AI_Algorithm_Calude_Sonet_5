@@ -10,7 +10,7 @@ Files in this repository define jargon inline on first use with a short parenthe
 
 | A | B | C | D | E | F | G | H | I | K | L | M | N | O | P | Q | R | S | T | U | V | W | Z | Total |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 11 | 3 | 9 | 13 | 8 | 5 | 12 | 6 | 5 | 3 | 7 | 15 | 1 | 4 | 7 | 3 | 9 | 12 | 7 | 1 | 2 | 3 | 1 | 147 |
+| 12 | 3 | 10 | 13 | 8 | 5 | 12 | 6 | 5 | 4 | 9 | 15 | 2 | 4 | 7 | 4 | 9 | 12 | 7 | 1 | 2 | 3 | 1 | 154 |
 
 ---
 
@@ -25,6 +25,7 @@ Files in this repository define jargon inline on first use with a short parenthe
 - **All-reduce** — a collective communication operation where every device in a distributed training job ends up with the combined (e.g., summed/averaged) value of some quantity (typically gradients) computed across all devices. Covered in: [distributed-training.md](../05-training-methodology/distributed-training.md).
 - **All-to-all (communication)** — a collective operation in which every device sends a different chunk of data to every other device; used to dispatch tokens to, and collect them from, experts placed on different devices. Covered in: [distributed-training.md](../05-training-methodology/distributed-training.md).
 - **Attention** — a mechanism that computes relevance scores between a query and a set of candidate items, converts them to weights (typically via softmax), and takes a weighted sum of the candidates; originated in seq2seq translation (Bahdanau/Luong attention) and generalized into Transformer self-attention. Covered in: [rnn-lstm-gru.md](../03-deep-learning-architectures/rnn-lstm-gru.md); see also [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
+- **Attention Residuals (AttnRes)** — a 2026 replacement (Moonshot) for the fixed, equal-weight sum in residual connections: each layer takes a softmax-attention-weighted mix of earlier layers' outputs (attention across depth); the Block AttnRes variant attends over block outputs to save memory; used in Kimi K3. Covered in: [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
 - **Attention sink** — a token (often the first) on which attention heads "park" leftover attention weight because softmax weights must sum to 1, even when nothing is relevant. Covered in: [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
 - **Auxiliary-loss-free load balancing** — balancing MoE expert usage by adding a per-expert bias to routing scores (nudged down for overloaded experts, up for underused ones) instead of adding an extra loss term; popularized by DeepSeek-V3. Covered in: [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md).
 
@@ -42,6 +43,7 @@ Files in this repository define jargon inline on first use with a short parenthe
 - **Chain of thought (CoT)** — intermediate reasoning steps a model writes out as tokens before its final answer; reasoning models are trained to produce long chains of thought. Covered in: [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md).
 - **Compressed Sparse Attention (CSA) / Heavily Compressed Attention (HCA)** — DeepSeek-V4's attention variants (2026, reported): CSA compresses small groups of tokens into single KV entries and attends to the top-k selected entries plus a recent window; HCA attends densely over much more heavily compressed blocks. Covered in: [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md).
 - **Compute-optimal** — the allocation of a fixed training compute budget between model size and data size that minimizes loss; the Chinchilla paper's central finding. Covered in: [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
+- **Conditional memory (Engram)** — a second sparsity axis next to MoE (DeepSeek, 2026): a very large table of N-gram embeddings looked up in constant time by hashing the most recent tokens and gated into the hidden state; because lookups depend only on the input, the table can live in cheap host memory. Covered in: [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md).
 - **Credit assignment problem** — the RL difficulty of determining which earlier actions deserve credit (or blame) for a reward that arrives much later; nearly every RL algorithm is a different answer to it. Covered in: [value-based-methods.md](../07-reinforcement-learning/value-based-methods.md).
 - **Cross-attention** — an attention variant where queries come from one sequence (e.g., a decoder) and keys/values come from another (e.g., an encoder's output), letting one sequence look back at another. Covered in: [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
 - **Cross-entropy** — a loss function measuring the gap between a predicted probability distribution and the true target distribution; equals the true distribution's entropy plus the KL divergence between true and predicted. The standard loss for classification and language modeling. Covered in: [loss-functions.md](../01-foundations/loss-functions.md).
@@ -116,12 +118,15 @@ Files in this repository define jargon inline on first use with a short parenthe
 ## K
 
 - **Kernel trick** — a mathematical shortcut letting an algorithm (classically, SVMs) operate as if data had been mapped into a much higher-dimensional space, without ever computing that mapping explicitly, by computing dot products directly via a kernel function. Covered in: [supervised-learning.md](../02-classical-ml/supervised-learning.md).
+- **Kimi Delta Attention (KDA)** — Moonshot's linear-attention layer, a refinement of Gated DeltaNet with finer-grained (per-channel) decay; used in Kimi Linear and, in a roughly 3:1 mix with gated MLA, in Kimi K3. Covered in: [state-space-models.md](../03-deep-learning-architectures/state-space-models.md).
 - **KL divergence (Kullback-Leibler divergence)** — a measure of how different one probability distribution is from another (not symmetric); the standard tool for penalizing a distribution for drifting away from a reference distribution. Covered in: [loss-functions.md](../01-foundations/loss-functions.md).
 - **KV cache** — stored key and value vectors from previous positions in a sequence, reused during autoregressive generation to avoid redundantly recomputing them at every step. Covered in: [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md).
 
 ## L
 
+- **Latent reasoning** — having a model reason in continuous hidden vectors instead of writing its chain of thought out as tokens (e.g., Coconut, 2024); a research-stage direction that could save tokens but makes the reasoning harder to read and monitor. Covered in: [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md).
 - **Latent space / latent representation** — a learned, compressed vector representation of data (e.g., an autoencoder's bottleneck layer) capturing its important underlying factors of variation, as opposed to its raw input form. Covered in: [unsupervised-learning.md](../02-classical-ml/unsupervised-learning.md); see also [vaes.md](../04-generative-models/vaes.md).
+- **LatentMoE** — an MoE design (NVIDIA Nemotron 3, 2026) in which tokens are projected down into a smaller latent space before routing and expert computation, so more, smaller experts fit at the same inference cost. Covered in: [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md).
 - **Learning rate (η)** — the scalar step size controlling how far a single optimization step moves the parameters along the (negative) gradient direction. Covered in: [optimization-algorithms.md](../01-foundations/optimization-algorithms.md).
 - **Lightning indexer** — the lightweight scoring module in DeepSeek's sparse attention that decides which past tokens (or compressed entries) each query attends to. Covered in: [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md).
 - **Linear attention** — attention without the softmax, which can be rewritten as a recurrence over a fixed-size matrix state, so per-token cost and memory do not grow with context length. Covered in: [state-space-models.md](../03-deep-learning-architectures/state-space-models.md).
@@ -150,6 +155,7 @@ Files in this repository define jargon inline on first use with a short parenthe
 ## N
 
 - **Nested Learning** — Google's 2025 framing of a model as nested optimization problems whose parts update at different frequencies ("continuum memory"); an early-stage approach to continual learning. Covered in: [long-term-outlook.md](../09-roadmaps/long-term-outlook.md).
+- **NoPE (no positional encoding)** — omitting explicit position encodings such as RoPE from attention layers; in linear-attention hybrids like Kimi K3, the recurrent layers already carry word-order information. Covered in: [state-space-models.md](../03-deep-learning-architectures/state-space-models.md).
 
 ## O
 
@@ -172,6 +178,7 @@ Files in this repository define jargon inline on first use with a short parenthe
 
 - **QK-norm** — normalizing the query and key vectors inside attention before computing scores, used in large transformers to keep attention logits from growing to extreme magnitudes and destabilizing training. Covered in: [regularization-techniques.md](../01-foundations/regularization-techniques.md).
 - **Quantization** — reducing the numerical precision used to represent model weights/activations (e.g., from 16-bit to 4-bit), shrinking memory footprint and often speeding up inference at some accuracy cost. Covered in: [quantization.md](../06-inference-optimization/quantization.md).
+- **Quantization-aware training (QAT)** — training (or fine-tuning) a model while simulating low-precision arithmetic in the forward pass, so it learns weights that stay accurate after quantization; by 2026 used inside main training pipelines (e.g., Kimi K3 in MXFP4 from SFT onward). Covered in: [quantization.md](../06-inference-optimization/quantization.md).
 - **Query, Key, Value (Q/K/V)** — the three learned projections of each position's input in self-attention: the query represents what a position is looking for, the key represents what a position advertises, and the value represents the information a position offers if attended to. Covered in: [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md).
 
 ## R

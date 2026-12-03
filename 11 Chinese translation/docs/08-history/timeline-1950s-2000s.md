@@ -1,4 +1,4 @@
-# 时间:50年代 - 2000年代
+# 时间线：1950 年代至 2000 年代
 
 这是四个时间史文件中的第一个 (也见[timeline-2000s-2017.md](timeline-2000s-2017.md), [timeline-2017-2023.md](timeline-2017-2023.md)其他[timeline-2023-present.md](timeline-2023-present.md)),涵盖神经网络研究的起源,该领域的第一场重大挫折以及最终使深度学习成为可能的想法的缓慢重建.[scope-and-methodology.md](../00-overview/scope-and-methodology.md)历史记录所支持的日期也被引用,而不确定性则被标记,而不是被纸化.
 

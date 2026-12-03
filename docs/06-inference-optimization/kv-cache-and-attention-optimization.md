@@ -1,6 +1,6 @@
 # KV Cache and Attention Optimization
 
-Attention's quadratic cost in sequence length (see [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) and [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)) is a training-time concern, but it also creates a distinct, arguably more operationally important, inference-time cost problem, centered on something called the KV cache. This file explains that problem from scratch, then covers the techniques used to manage it in two groups: **serving-level techniques** that change how attention is computed or how its cache is stored without changing the trained model (FlashAttention, PagedAttention), and **architectural techniques**, decided at pretraining time, that shrink, window, sparsify, or compress what has to be cached (MQA/GQA, Multi-head Latent Attention, sliding-window attention, DeepSeek Sparse Attention, and DeepSeek-V4's compressed attention).
+Attention's quadratic cost in sequence length (see [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) and [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)) is a training-time concern, but it also creates a distinct, arguably more operationally important, inference-time cost problem, centered on something called the KV cache. This file explains that problem from scratch, then covers the techniques used to manage it in two groups: **serving-level techniques** that change how attention is computed or how its cache is stored without changing the trained model (FlashAttention, PagedAttention), and **architectural techniques**, decided at pretraining time, that shrink, window, sparsify, or compress what has to be cached (MQA/GQA, Multi-head Latent Attention, sliding-window attention, DeepSeek Sparse Attention, and DeepSeek-V4's compressed attention) — and, increasingly, combinations of them in a single model.
 
 ## The KV cache, explained from scratch
 
@@ -102,7 +102,7 @@ Walkthrough: `W_down` is a learned "down-projection" matrix that maps the token'
 
 The comparison that matters is not raw size alone — MQA is smaller still — but size *at a given quality*. DeepSeek reported that MLA's cache is much smaller than GQA's while matching or exceeding standard multi-head attention's quality, which MQA and GQA generally do not.
 
-**Why it mattered.** MLA showed that KV cache size and attention quality are not a simple one-dimensional tradeoff controlled by "how many heads share K/V." It was a central ingredient in the DeepSeek models' reportedly low serving cost, and it was adopted beyond DeepSeek — for example, Moonshot's Kimi Linear (Oct 2025) uses MLA for its full-attention layers.
+**Why it mattered.** MLA showed that KV cache size and attention quality are not a simple one-dimensional tradeoff controlled by "how many heads share K/V." It was a central ingredient in the DeepSeek models' reportedly low serving cost, and it was adopted beyond DeepSeek — for example, Moonshot's Kimi Linear (Oct 2025) uses MLA for its full-attention layers, as did Kimi K3 (July 2026) in gated form (see the linear-attention hybrids section below).
 
 **Current status (late 2026).** Established in production in the DeepSeek lineage and some other open-weight models; GQA remains the more widespread default overall. MLA is the main alternative wherever KV cache size is a first-order concern.
 
@@ -148,7 +148,7 @@ Walkthrough: the indexer still looks at every previous token, so it is technical
 
 **An important nuance.** DSA reduces compute and the amount of cache *read* per step, but by itself it does not reduce how much cache is *stored* — any past token might be selected later, so all of them must be kept. (Storage reduction comes from other techniques in this file, such as MLA or sequence compression, below.)
 
-**Status.** In production in DeepSeek's V3.2 line as of late 2026; content-based sparse attention as a general technique is still young, and how well it holds up across all long-context tasks is an active question.
+**Status.** In production in DeepSeek's V3.2 line as of late 2026, and adopted outside DeepSeek in Moonshot's Kimi K3.1 Pro (Nov 2026; see the linear-attention hybrids section below); content-based sparse attention as a general technique is still young, and how well it holds up across all long-context tasks is an active question.
 
 ## Compressed attention in DeepSeek-V4: CSA and HCA (reported)
 
@@ -172,9 +172,11 @@ Walkthrough: the indexer still looks at every previous token, so it is technical
 
 A different way to shrink the cache is to replace most attention layers with **linear-attention** or state-space layers, which keep a *fixed-size* recurrent state instead of a growing KV cache — only the remaining full-attention layers keep a cache. With a 3:1 ratio of linear to full-attention layers, for example, only about a quarter of the layers store per-token K/V. Production examples include Qwen3-Next (Sep 2025) and Qwen3.5 (early 2026) with Gated DeltaNet layers at ~3:1, Moonshot's Kimi Linear (Oct 2025) with Kimi Delta Attention and MLA layers at ~3:1, and NVIDIA's Nemotron-H (Mamba-2 + attention). The mechanisms are covered in [state-space-models.md](../03-deep-learning-architectures/state-space-models.md).
 
+**Kimi K3 and K3.1 Pro: linear and sparse attention in one model (2026).** Moonshot AI's Kimi K3 (open weights July 2026; a 2.8T-total / 104B-active MoE with a 1M-token context) has 93 layers: 69 Kimi Delta Attention (KDA) linear-attention layers and 24 gated MLA layers, about 2.9:1. Only the 24 MLA layers keep a growing KV cache, and because they are MLA layers that cache is a compressed latent rather than full per-head keys and values. K3 also uses **NoPE** ("no positional encoding": no RoPE or other explicit position signal in any layer); word order reaches the model through the KDA layers' left-to-right recurrence instead, so its MLA layers have no need for the decoupled-RoPE key described in the MLA section. Kimi K3.1 Pro (weights released November 4, 2026; layout as reported) keeps the 69 KDA layers but replaces the 24 gated MLA layers with gated DeepSeek Sparse Attention, whose indexer selects up to 2,048 token positions per query. That stacks two routes from this file in one network: linear layers cap cache growth in most of the depth, and top-k selection limits how much of the remaining layers' cache each query reads. Linear-attention hybrids and sparse attention are often presented as competing answers to long context; K3.1 Pro suggests they are converging instead. (Layer counts come from Moonshot's model card and Sebastian Raschka's architecture notes; independent measurements of the long-context quality trade-offs are limited.)
+
 ## Where things stand (late 2026)
 
-FlashAttention-style kernels and paged KV cache management are universal in serious serving stacks. On the architectural side there is no single winner; instead, long-context frontier models increasingly *combine* several of the levers above — GQA or MLA to shrink per-token cache, sliding windows or linear-attention layers to cap cache growth in most layers, and content-based sparse or compressed attention (DSA, CSA/HCA) to make the remaining full-context layers cheaper. Which combination generalizes best is an open question, and published comparisons are mostly from the labs that designed each approach.
+FlashAttention-style kernels and paged KV cache management are universal in serious serving stacks. On the architectural side there is no single winner; instead, long-context frontier models increasingly *combine* several of the levers above — GQA or MLA to shrink per-token cache, sliding windows or linear-attention layers to cap cache growth in most layers, and content-based sparse or compressed attention (DSA, CSA/HCA) to make the remaining full-context layers cheaper. Kimi K3.1 Pro (Nov 2026), which pairs linear-attention layers with DSA in its remaining layers, is a concrete example of this convergence. Which combination generalizes best is an open question, and published comparisons are mostly from the labs that designed each approach.
 
 ## Comparison table
 
@@ -189,7 +191,8 @@ FlashAttention-style kernels and paged KV cache management are universal in seri
 | Sliding-window / local-global | Caps cache growth in local layers | Yes (layer pattern set at training) | Yes (local layers see only the last W tokens) |
 | DeepSeek Sparse Attention | Attention compute and cache reads (top-k tokens per query) | Yes (indexer trained with model) | Yes (attends to a selected subset) |
 | CSA / HCA (DeepSeek-V4, reported) | Cache size and compute via sequence compression + sparse selection + window | Yes | Yes (attends to compressed entries) |
-| Linear-attention hybrid layers | Replaces most layers' growing cache with a fixed-size state | Yes | Yes (different layer type) |
+| Linear-attention hybrid layers | Replaces most layers' growing cache with a fixed-size state (e.g., Kimi K3: 69 KDA + 24 gated MLA layers) | Yes | Yes (different layer type) |
+| Linear + sparse hybrid (Kimi K3.1 Pro, 2026, reported) | Fixed-size state in most layers; top-k (up to 2,048) cache reads per query in the rest | Yes | Yes (different layer types; sparse layers attend to a selected subset) |
 
 ## Relationship to other algorithms
 
@@ -216,3 +219,5 @@ FlashAttention-style kernels and paged KV cache management are universal in seri
 - DeepSeek-AI, DeepSeek-V3.2-Exp (Sep 2025) and DeepSeek-V3.2 (Dec 2025) [DeepSeek Sparse Attention, lightning indexer]
 - DeepSeek-AI, DeepSeek-V4 technical report (Apr 2026) [CSA/HCA; FLOPs and KV cache figures are as reported by the vendor]
 - Moonshot AI, Kimi Linear (2025); Qwen Team, Qwen3-Next (2025) and Qwen3.5 (2026) [linear-attention hybrids — see state-space-models.md]
+- Moonshot AI, Kimi K3 model card (July 2026) [69 KDA + 24 gated MLA layers; NoPE; 1M-token context]
+- Sebastian Raschka, architecture notes on Kimi K3, updated for Kimi K3.1 Pro (2026) [K3.1 Pro replaces gated MLA with gated DSA; indexer selects up to 2,048 positions per query]

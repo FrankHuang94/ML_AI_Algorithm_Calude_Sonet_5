@@ -1,6 +1,6 @@
 # Quantization
 
-Quantization reduces the numerical precision used to represent a model's weights (and sometimes activations), shrinking memory footprint and often speeding up computation — at some cost in accuracy. This file covers why this matters specifically for inference, the mechanics of low-bit integer representations, the two major approaches to applying quantization, the two most widely-used practical integer methods (GPTQ, AWQ), and the low-precision *floating-point* formats (FP8, and the 4-bit microscaling formats MXFP4 and NVFP4) that moved during 2024–2026 from research into official model releases and even into pretraining.
+Quantization reduces the numerical precision used to represent a model's weights (and sometimes activations), shrinking memory footprint and often speeding up computation — at some cost in accuracy. This file covers why this matters specifically for inference, the mechanics of low-bit integer representations, the two major approaches to applying quantization, the two most widely-used practical integer methods (GPTQ, AWQ), and the low-precision *floating-point* formats (FP8, and the 4-bit microscaling formats MXFP4 and NVFP4) that moved during 2024–2026 from research into official model releases and even into production-scale pretraining.
 
 ## Why quantization matters for inference cost
 
@@ -41,6 +41,8 @@ Walkthrough: s is chosen so that the full range of real-valued weights maps onto
 **Quantization-aware training (QAT).** Simulate the effects of quantization *during* training itself (typically by rounding weights/activations to their quantized representation in the forward pass, while still computing gradients as if the values were full-precision, allowing the model to adapt its own weights to compensate for the quantization noise it will experience at inference time). This generally produces better accuracy at very low bit-widths than PTQ, since the model has a chance to actually adjust to the precision loss during training rather than only having it imposed after the fact, but is considerably more expensive — it requires a full (or substantial partial) training run, not just a fast calibration pass, and isn't practical to apply to a model whose original training data/pipeline isn't available.
 
 **Current status.** PTQ is by far the more commonly used approach for deploying existing large pretrained models cheaply, precisely because it doesn't require retraining; QAT is used more selectively, in settings where squeezing out maximum accuracy at very aggressive quantization levels is worth the added training cost.
+
+**A 2026 shift: QAT inside the main training pipeline.** The cost argument above assumes QAT is an *extra* training run bolted on after the fact. A lab that controls its own pipeline can instead fold it into training it was going to do anyway. Moonshot AI's Kimi K3 (open weights July 2026; a 2.8T-total / 104B-active Mixture-of-Experts model) applied QAT from the supervised fine-tuning (SFT) stage onward, with weights in MXFP4 and activations in MXFP8 (block-scaled 4-bit and 8-bit float formats, explained in the next section). The practical consequence is that the released low-precision model is the one post-training actually optimized, rather than a compressed copy of it. How much accuracy this preserves relative to PTQ on the same model has not, to this repository's knowledge, been independently measured.
 
 ## GPTQ
 
@@ -118,7 +120,7 @@ OpenAI's open-weight gpt-oss models (Aug 2025; gpt-oss-120b and gpt-oss-20b, bot
 - **Stochastic rounding on gradients.** Instead of always rounding to the nearest grid point, round up or down at random with probability proportional to closeness. Each rounding is noisier, but it is *unbiased* on average, so systematic rounding errors don't accumulate over millions of updates.
 - **A few sensitive layers kept in higher precision**, and **switching to higher precision late in training**, when updates become small and precision matters most.
 
-**Status.** A research result at 12B scale. It shows 4-bit training is *possible* with care; whether it becomes routine for frontier-scale pretraining had not been publicly established as of late 2026.
+**Status — from 12B research run to 550B production model.** The 2025 paper was a research result at 12B scale. In June 2026 NVIDIA followed it with a production data point: **Nemotron 3 Ultra** (technical report June 4, 2026; 550B total / 55B active parameters, a hybrid Mamba-attention Mixture-of-Experts model) was pretrained in NVFP4 and released with NVFP4 checkpoints alongside BF16 ones. Per NVIDIA, the same NVFP4 checkpoint runs on its Ampere, Hopper, and Blackwell GPUs; only Blackwell-class and newer GPUs have native FP4 arithmetic, so on older ones the benefit is mainly memory rather than speed. So 4-bit pretraining is no longer only a small-scale demonstration. Caveats: both data points come from the company that designed NVFP4 and sells the hardware for it, and independent replication at comparable scale by other labs had not been publicly documented as of December 2026.
 
 ## Accuracy/latency/memory tradeoff table
 
@@ -128,15 +130,16 @@ OpenAI's open-weight gpt-oss models (Aug 2025; gpt-oss-120b and gpt-oss-20b, bot
 | 8-bit integer (INT8) | ~50% | Small, often near-negligible with good calibration | Widely used, mature tooling |
 | 8-bit float (FP8, E4M3/E5M2) | ~50% | Small; used for training as well as inference | Mainstream on recent accelerators; DeepSeek-V3 showed FP8 training at frontier scale |
 | 4-bit integer (INT4, via GPTQ/AWQ) | ~25% (plus small per-group scale overhead) | Small to moderate, method- and model-dependent | Standard for community/cost-sensitive deployment of open models as of late 2026 |
-| MXFP4 (FP4, 32-value blocks, power-of-two scale) | ~27% (4.25 bits) | Small to moderate; best when the model was trained/post-trained for it | Open standard; gpt-oss ships its MoE weights in it |
-| NVFP4 (FP4, 16-value blocks, FP8 scale + tensor scale) | ~28% (4.5 bits) | Designed for lower error than MXFP4 at the same bit-width | NVIDIA-specific; demonstrated for 12B-scale pretraining (2025) |
+| MXFP4 (FP4, 32-value blocks, power-of-two scale) | ~27% (4.25 bits) | Small to moderate; best when the model was trained/post-trained for it | Open standard; gpt-oss ships its MoE weights in it; Kimi K3 (2026) was quantization-aware-trained to MXFP4 weights |
+| NVFP4 (FP4, 16-value blocks, FP8 scale + tensor scale) | ~28% (4.5 bits) | Designed for lower error than MXFP4 at the same bit-width | NVIDIA-specific; 12B research pretraining (2025), then production pretraining of Nemotron 3 Ultra (550B, 2026); headline format of Vera Rubin GPUs |
 | Sub-4-bit (experimental) | <25% | Larger, more variable, more sensitive to method quality | Active research area; less consistently production-ready |
 
 ## Where things stand (late 2026)
 
 - **16-bit (BF16) is no longer the floor for training at the frontier.** FP8 mixed precision, demonstrated at scale by DeepSeek-V3, is a widely reported choice for large training runs, and the resulting models can be served in FP8 directly.
-- **4-bit floating point has moved into official releases.** gpt-oss shipped MXFP4 weights; hardware with native FP4 support makes 4-bit inference faster, not just smaller.
-- **4-bit training is a research frontier**, with NVIDIA's NVFP4 result the main public data point.
+- **4-bit floating point has moved into official releases.** gpt-oss shipped MXFP4 weights, Kimi K3 shipped weights quantization-aware-trained to MXFP4, and Nemotron 3 Ultra shipped NVFP4 checkpoints; hardware with native FP4 support makes 4-bit inference faster, not just smaller.
+- **4-bit pretraining has reached production scale, on thin evidence.** Nemotron 3 Ultra (550B, June 2026) was pretrained in NVFP4, following NVIDIA's 12B research run. Publicly documented examples are still few and come from the format's own vendor, so "routine at the frontier" would overstate it.
+- **Hardware is now designed around 4-bit floats.** NVIDIA's Vera Rubin platform (unveiled January 2026; in full production and shipping to customers by mid-2026, reported) is marketed on NVFP4 throughput: NVIDIA claims 50 PFLOPS (petaFLOPS, 10^15 floating-point operations per second) of NVFP4 inference and 35 PFLOPS of NVFP4 training per Rubin GPU, about 5× Blackwell for inference. These are vendor peak figures, not measured end-to-end speedups, but the choice of headline number shows where the hardware is aimed.
 - **Integer PTQ (GPTQ, AWQ) remains the everyday tool** for shrinking existing open models after release, especially on hardware without native FP4/FP8 support.
 
 ## Relationship to other algorithms
@@ -156,3 +159,6 @@ OpenAI's open-weight gpt-oss models (Aug 2025; gpt-oss-120b and gpt-oss-20b, bot
 - DeepSeek-AI, "DeepSeek-V3 Technical Report" (2024) [FP8 mixed-precision training at scale]
 - OpenAI, gpt-oss-120b / gpt-oss-20b model card (Aug 2025) [MoE weights in MXFP4]
 - NVIDIA, "Pretraining Large Language Models with NVFP4," arXiv 2509.25149 (Sep 2025; v2 Mar 2026) [12B model, 10T tokens; MMLU-Pro figures as reported]
+- NVIDIA, "Nemotron 3 Ultra" technical report (June 2026) [550B total / 55B active; pretrained in NVFP4; NVFP4 and BF16 checkpoints]
+- Moonshot AI, Kimi K3 model card (July 2026) [QAT from the SFT stage onward; MXFP4 weights / MXFP8 activations]
+- NVIDIA, Vera Rubin platform announcements (2026) [NVFP4 throughput figures are vendor claims]

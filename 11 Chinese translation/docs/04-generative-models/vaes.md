@@ -1,4 +1,4 @@
-# 变量自动编码器
+# 变分自编码器（VAE）
 
 变化自动码器 (VAE) 转换了基本的自动码器 (见 [unsupervised-learning.md](../02-classical-ml/unsupervised-learning.md),这种模型可以产生新的,现实的样本,而不仅仅是压缩和重建现有的样本.[diffusion-models.md](diffusion-models.md)).
 

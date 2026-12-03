@@ -1,8 +1,8 @@
 # Timeline: 2023 - Present
 
-This is the most recent, and necessarily the least settled, of the four history files — events here are closer to the writing of this repository (last updated November 2026) and haven't had the benefit of years of hindsight and academic post-mortems the way earlier eras have. Per this repository's methodology (see [scope-and-methodology.md](../00-overview/scope-and-methodology.md)), this file sticks to widely-reported developments, attributes them to specific papers or technical reports where possible, and marks vendor-reported claims as such; for genuinely forward-looking speculation, see [09-roadmaps](../09-roadmaps/), where such claims are clearly labeled `[Projection]`.
+This is the most recent, and necessarily the least settled, of the four history files — events here are closer to the writing of this repository (last updated December 2026) and haven't had the benefit of years of hindsight and academic post-mortems the way earlier eras have. Per this repository's methodology (see [scope-and-methodology.md](../00-overview/scope-and-methodology.md)), this file sticks to widely-reported developments, attributes them to specific papers or technical reports where possible, and marks vendor-reported claims as such; for genuinely forward-looking speculation, see [09-roadmaps](../09-roadmaps/), where such claims are clearly labeled `[Projection]`.
 
-The v3 update (November 2026) replaced the earlier, mostly thematic version of this file with a dated, technique-focused chronology. The organizing idea of the period is that **the bottleneck moved**: from "how big can we pretrain?" (through 2023), to "how much can a model think at inference time?" (2024-2025), to "how cheaply can we serve very long contexts and very long reasoning traces, and how do we train agents?" (2025-2026).
+The v3 update (November 2026) replaced the earlier, mostly thematic version of this file with a dated, technique-focused chronology; the v3.1 refresh (December 2026) extended it through early December 2026. The organizing idea of the period is that **the bottleneck moved**: from "how big can we pretrain?" (through 2023), to "how much can a model think at inference time?" (2024-2025), to "how cheaply can we serve very long contexts and very long reasoning traces, and how do we train agents?" (2025-2026).
 
 ## Timeline diagram
 
@@ -21,8 +21,10 @@ timeline
          : Hybrid linear-attention models (Qwen3-Next, Kimi Linear) and sparse attention (DSA)
          : Diffusion language models and real-time world models (Genie 3)
     2026 : Hybrids reach flagship lines (Qwen3.5); DeepSeek-V4 compressed sparse attention, 1M context
+         : New axes - conditional memory (Engram) and attention residuals (AttnRes)
+         : Open multi-trillion hybrids (Kimi K3) and NVFP4 pretraining at scale (Nemotron 3 Ultra)
          : Multi-teacher on-policy distillation becomes the post-training pattern
-         : Gated releases of cyber-capable frontier models; Genie 4 preview
+         : Staged access for cyber-capable frontier models (GPT-6, Gemini 4, Claude Mythos 5.2); Genie 4 preview
 ```
 
 ## 2023: GPT-4, open weights, and the return of recurrence
@@ -57,29 +59,36 @@ timeline
 
 **Frontier cadence.** The closed frontier moved in releases every few months per lab — GPT-5 (August 2025), and Gemini 3 Pro and Claude Opus 4.5 (November 2025) among them — with reasoning, tool use and coding agents as the main competitive axes.
 
-## 2026 (through November): efficiency at the frontier, distillation, and gated releases
+## 2026 (through early December): efficiency at the frontier, new architectural axes, distillation, and gated releases
 
 **Hybrids enter flagship lines.** Early 2026's Qwen3.5 carried the 3:1 Gated DeltaNet : gated-attention layout from the experimental Qwen3-Next into Alibaba's main model line, a strong signal that hybrids had moved from experiment to default for at least one major open-weight family.
 
+**New axes beyond attention: memory and depth (January–March 2026).** Two widely-discussed papers targeted parts of the Transformer other than attention. DeepSeek's **Engram** ("Conditional Memory via Scalable Lookup", January 2026) argues that MoE gives models *conditional computation* but no cheap *conditional memory*: it adds a very large table of N-gram embeddings that is looked up in constant time by hashing the most recent tokens, with a learned gate deciding how much of the retrieved vector to mix into the hidden state. At matched parameter and compute budgets, a 27B Engram model beat MoE baselines, and because the lookups depend only on the input tokens, a 100B-parameter table could be kept in host (CPU) memory with under 3% reported overhead (see [mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md)). Moonshot's **Attention Residuals** (AttnRes, March 2026) replaces the fixed, equal-weight sum in residual connections with softmax attention over the outputs of earlier layers — attention across depth instead of across tokens — so each layer can choose which earlier representations to build on; a block variant keeps the memory cost manageable (see [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)). Together with DeepSeek's mHC (below), it made the residual connection — essentially unchanged since ResNet (2015) — an active design target again.
+
 **DeepSeek-V4 (April 2026, reported).** DeepSeek's technical report describes a 1.6T-total / 49B-active MoE (V4-Pro) and a 284B / 13B variant (V4-Flash), both with 1M-token context, built on a hybrid of **Compressed Sparse Attention** and **Heavily Compressed Attention** — compressing groups of tokens into single KV entries and attending sparsely or densely over the compressed history plus a window of recent tokens — together with **manifold-constrained hyper-connections (mHC)**, a stabilized generalization of the residual connection (see [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)), and the Muon optimizer. The report claims roughly a quarter of the per-token FLOPs and a tenth of the KV cache of V3.2 at the same long context length.
+
+**Open models at multi-trillion scale, with hybrid attention (June–November 2026).** NVIDIA's **Nemotron 3 Ultra** (technical report June 2026; 550B total / 55B active) combined hybrid Mamba-Attention layers with **LatentMoE** — experts that operate in a smaller, down-projected latent space so that more of them fit at the same inference cost — and was pretrained in NVFP4, taking 4-bit pretraining from a 12B research demonstration to a large production open model (see [quantization.md](../06-inference-optimization/quantization.md)). Moonshot's **Kimi K3** (API July 16, open weights July 27, 2026) was widely described as the largest open-weight model at release: according to its model card, 2.8T total / 104B active parameters, 896 experts with 16 routed per token, and 93 layers in roughly a 3:1 ratio of Kimi Delta Attention (a linear-attention layer) to gated MLA, with no positional encoding anywhere (NoPE), Block AttnRes, a 1M-token context, and quantization-aware training in MXFP4 from the supervised fine-tuning stage onward. In November 2026, **Kimi K3.1 Pro** replaced K3's 24 gated-MLA layers with gated DeepSeek Sparse Attention, combining the two long-context routes of 2025 — linear-attention hybrids and sparse attention — in one model (see [state-space-models.md](../03-deep-learning-architectures/state-space-models.md) and [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)). Alibaba's API-only **Qwen4-Max** (November 2026; reported 2.4T total / 71B active) was described as upgrading attention, residual connections and embeddings, but architectural details were not public at the time of writing.
+
+**Hardware designed around 4-bit.** NVIDIA's Vera Rubin platform, unveiled in January 2026, entered full production and began shipping in mid-2026 (reported). Its headline specifications are quoted in NVFP4 — 50 PFLOPS for inference and 35 PFLOPS for training per GPU, and up to 10x lower cost per token than Blackwell (vendor claims) — a sign that 4-bit floating point has become a first-class format for both training and serving rather than a post-hoc compression step.
 
 **Post-training consolidates around on-policy distillation.** As RL runs got more expensive and mixing many skills in one RL run caused capabilities to interfere, a pattern widely reported across 2026 frontier recipes is to train separate specialist models with RL (math, code, agentic tool use, etc.) and then merge them into one student via **multi-teacher on-policy distillation**, in which the student generates its own outputs and the teachers grade them token by token (see [rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md) and [pruning-and-distillation.md](../06-inference-optimization/pruning-and-distillation.md)). Building realistic **RL environments** for agentic training became a major investment area.
 
-**Research recognition.** ICML 2026 (Seoul, July) gave both Outstanding Paper awards to diffusion research — one questioning how much arbitrary generation order actually helps diffusion language models — and its Test of Time award to the 2016 A3C paper. MIT Technology Review listed mechanistic interpretability among its 2026 breakthrough technologies (see [open-problems.md](../09-roadmaps/open-problems.md)). Continual learning saw active but early-stage research (Google's Nested Learning; test-time training methods), without a frontier-scale solution.
+**Research recognition.** ICML 2026 (Seoul, July) gave both Outstanding Paper awards to diffusion research — one questioning how much arbitrary generation order actually helps diffusion language models — and its Test of Time award to the 2016 A3C paper. MIT Technology Review listed mechanistic interpretability among its 2026 breakthrough technologies (see [open-problems.md](../09-roadmaps/open-problems.md)). Continual learning saw active but early-stage research (Google's Nested Learning; test-time training methods), without a frontier-scale solution. NeurIPS 2026 (Sydney, opening December 6) had not announced its awards at the time of writing.
 
-**Gated releases.** In 2026, frontier labs began staging access to their most capable models because of their offensive-cybersecurity capabilities — reportedly giving vetted cyber defenders early or exclusive access before broad release — and a US executive order on frontier AI and cybersecurity was signed in June 2026 (reported). Whether this becomes a durable norm is not yet settled.
+**Gated releases.** In 2026, frontier labs began staging access to their most capable models because of their offensive-cybersecurity capabilities — reportedly giving vetted cyber defenders early or exclusive access before broad release — and a US executive order on frontier AI and cybersecurity was signed in June 2026 (reported). By late 2026 it was the pattern for the top model of each major Western lab (all reported from press coverage): OpenAI launched **GPT-6** ("Astra", September 3) first to a limited customer program, describing it as its first model with "critical" cybersecurity capability; Google made **Gemini 4** (from September 30) available first to vetted cyber defenders, with further Gemini 4 models following in November; and Anthropic, after Claude Opus 5.5 (September), released **Claude Fable 5.2** generally alongside **Claude Mythos 5.2** — the same model with fewer safeguards for cybersecurity and life-sciences work — for verified organizations only (November 9). Whether staged, verified access becomes a durable norm, and how it should be governed, is not yet settled (see [open-problems.md](../09-roadmaps/open-problems.md)).
 
 **World models.** Google DeepMind previewed **Genie 4** in October 2026 (reported), adding native audio and longer scene consistency, and positioned it partly as a way to rehearse robot tasks in simulation.
 
 ## How the earlier themes of this file look in hindsight
 
-| Theme (as framed mid-2026) | What the record now shows (Nov 2026) |
+| Theme (as framed mid-2026) | What the record now shows (Dec 2026) |
 |---|---|
-| Open-weights competition and MoE | Open MoE models reached 1T+ total parameters with only a few percent active per token (Kimi K2, DeepSeek-V4) |
+| Open-weights competition and MoE | Open MoE models reached 1T+ and then 2.8T total parameters with only a few percent active per token (Kimi K2, DeepSeek-V4, Kimi K3); conditional memory (Engram) proposed as a second sparsity axis |
 | Multimodal convergence | Now a baseline expectation; competition moved to reasoning and agentic capability |
-| Long-context scaling | 1M-token contexts in open models; the hard problem is cost (KV cache) and actual usability, addressed by MLA, sparse/compressed attention, and hybrids |
+| Long-context scaling | 1M-token contexts in open models; the hard problem is cost (KV cache) and actual usability, addressed by MLA, sparse/compressed attention, and hybrids — and, by late 2026, hybrids that use sparse attention for their full-attention layers (Kimi K3.1 Pro) |
 | RL on verifiable rewards | Became the core of reasoning-model training (o1, R1); refined by DAPO/GSPO; increasingly combined with on-policy distillation |
 | Agentic/tool-use training | Agentic RL in sandboxed environments is a standard post-training stage; reliability remains an open problem |
+| Training precision | BF16 → FP8 (DeepSeek-V3, 2024) → 4-bit pretraining at production scale (Nemotron 3 Ultra in NVFP4, 2026) and hardware specified in NVFP4 (Vera Rubin) |
 
 ## A note on writing history this close to the present
 
@@ -105,9 +114,14 @@ This file is, by construction, the part of this repository's historical narrativ
 - Qwen Team, Qwen3-Next (2025) and Qwen3.5 (2026) model releases; Qiu et al. (Qwen), "Gated Attention for Large Language Models" (NeurIPS 2025)
 - DeepSeek-AI, DeepSeek-V3.2 (2025) [DeepSeek Sparse Attention]; DeepSeek-AI, "mHC: Manifold-Constrained Hyper-Connections" (2025/2026); DeepSeek-AI, DeepSeek-V4 technical report (April 2026) [reported figures as summarized in secondary coverage]
 - Nie et al., "Large Language Diffusion Models" (LLaDA, 2025); Inception Labs, Mercury announcements (2025-2026, vendor claims)
+- DeepSeek-AI & Peking University, "Conditional Memory via Scalable Lookup: A New Axis of Sparsity for Large Language Models" (arXiv 2601.07372, January 2026) [Engram]
+- Kimi Team (Moonshot AI), "Attention Residuals" (arXiv 2603.15031, March 2026) [AttnRes]
+- NVIDIA, Nemotron 3 Ultra technical report (June 2026) [LatentMoE, NVFP4 pretraining]
+- Moonshot AI, Kimi K3 model card (July 2026); S. Raschka, Kimi K3 / K3.1 Pro architecture notes (2026); DeepLearning.AI, The Batch coverage of Kimi K3 (2026)
+- NVIDIA, Vera Rubin platform announcements (January and mid-2026; vendor claims)
 - Google DeepMind, Genie 3 (August 2025) and Genie 4 research preview (October 2026, reported); Hafner et al., "Training Agents Inside of Scalable World Models" (Dreamer 4, 2025)
 - Hollmann et al., "Accurate predictions on small data with a tabular foundation model" (Nature, 2025) [TabPFN v2]
 - Behrouz et al. (Google), "Nested Learning: The Illusion of Deep Learning Architectures" (NeurIPS 2025)
 - Lambert & Timbers, frontier post-training recipe survey (June 2026) [multi-teacher on-policy distillation pattern]
 - ICML 2026 award announcements (July 2026); MIT Technology Review, "10 Breakthrough Technologies 2026"
-- Press coverage of 2026 gated frontier releases and the June 2026 US executive order on frontier AI and cybersecurity (reported; not independently verified here)
+- Press coverage of 2026 gated frontier releases and the June 2026 US executive order on frontier AI and cybersecurity (reported; not independently verified here), including Constellation Research on GPT-6 (September 2026), Axios on Gemini 4 (September 2026), Bloomberg on Claude Fable 5.2 / Mythos 5.2 (November 2026), and trade-press coverage of Qwen4-Max (November 2026)

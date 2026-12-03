@@ -10,7 +10,7 @@
 
 | A | B | C | D | E | F | G | H | I | K | L | M | N | O | P | Q | R | S | T | U | V | W | Z | 总计 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 11 | 3 | 9 | 13 | 8 | 5 | 12 | 6 | 5 | 3 | 7 | 15 | 1 | 4 | 7 | 3 | 9 | 12 | 7 | 1 | 2 | 3 | 1 | 147 |
+| 12 | 3 | 10 | 13 | 8 | 5 | 12 | 6 | 5 | 4 | 9 | 15 | 2 | 4 | 7 | 4 | 9 | 12 | 7 | 1 | 2 | 3 | 1 | 154 |
 
 ---
 
@@ -25,6 +25,7 @@
 - **全归约** - 一种集体通信操作，分布式训练作业中的每个设备最终都会得到所有设备上计算的某个数量（通常是梯度）的组合（例如求和/平均）值。涵盖于：[distributed-training.md](../05-training-methodology/distributed-training.md)。
 - **全对全通信（All-to-all）** — 一种集合通信操作：每个设备向其他每个设备发送不同的数据块；用于把 token 分发到位于不同设备上的专家，再把结果收回。涵盖于：[distributed-training.md](../05-training-methodology/distributed-training.md)。
 - **注意力** - 一种计算查询和一组候选项目之间的相关性分数、将它们转换为权重（通常通过 softmax）并获取候选项目的加权和的机制；起源于 seq2seq 翻译（Bahdanau/Luong 注意力）并推广为 Transformer 自注意力。涵盖于：[rnn-lstm-gru.md](../03-deep-learning-architectures/rnn-lstm-gru.md)；另请参见[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
+- **注意力残差（Attention Residuals，AttnRes）** — 2026 年（Moonshot）提出的对残差连接中固定、等权重求和的替代方案：每一层对前面各层的输出做 softmax 注意力加权混合（沿深度方向的注意力）；分块 AttnRes 变体只关注各块的输出以节省内存；用于 Kimi K3。涵盖于：[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
 - **注意力汇聚点（Attention sink）** — 注意力头"停放"多余注意力权重的 token（通常是第一个）——因为 softmax 权重之和必须为 1，即使没有任何相关内容。涵盖于：[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
 - **无辅助损失负载均衡** — 通过给路由分数加上逐专家的偏置（过载专家调低、闲置专家调高）来均衡 MoE 专家的使用，而不是额外添加一个损失项；由 DeepSeek-V3 推广。涵盖于：[mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md)。
 
@@ -42,6 +43,7 @@
 - **思维链（Chain of thought, CoT）** — 模型在给出最终答案前以 token 形式写出的中间推理步骤；推理模型被训练成生成很长的思维链。涵盖于：[rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)。
 - **压缩稀疏注意力（CSA）/ 重度压缩注意力（HCA）** — DeepSeek-V4 的注意力变体（2026 年，据报道）：CSA 把小组 token 压缩成单个 KV 条目，并关注被选中的 top-k 条目和一个近期窗口；HCA 则在压缩程度高得多的块上做稠密注意力。涵盖于：[kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)。
 - **计算最优** — 在模型大小和数据大小之间分配固定的训练计算预算，最大限度地减少损失；龙猫论文的核心发现。涵盖于：[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
+- **条件记忆（Conditional memory，Engram）** — MoE 之外的第二条稀疏性维度（DeepSeek，2026 年）：一张非常大的 N-gram 嵌入表，通过对最近若干 token 做哈希在常数时间内查表，并经门控混入隐藏状态；由于查表只取决于输入，这张表可以放在廉价的主机内存中。涵盖于：[mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md)。
 - **信用分配问题** - RL 难以确定哪些较早的行为应该因较晚到达的奖励而得到赞扬（或责备）；几乎每个强化学习算法都有不同的答案。涵盖于：[value-based-methods.md](../07-reinforcement-learning/value-based-methods.md)。
 - **交叉注意力** - 一种注意力变体，其中查询来自一个序列（例如解码器），键/值来自另一个序列（例如编码器的输出），让一个序列回顾另一个序列。涵盖于：[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
 - **交叉熵** — 衡量预测概率分布与真实目标分布之间差距的损失函数；等于真实分布的熵加上真实分布和预测分布之间的 KL 散度。分类和语言建模的标准损失。涵盖于：[loss-functions.md](../01-foundations/loss-functions.md)。
@@ -116,12 +118,15 @@
 ## K
 
 - **内核技巧** - 一种数学捷径，让算法（经典的 SVM）像数据已映射到更高维度的空间一样运行，而无需通过核函数直接计算点积来显式计算该映射。涵盖于：[supervised-learning.md](../02-classical-ml/supervised-learning.md)。
+- **Kimi Delta Attention（KDA）** — Moonshot 的线性注意力层，是对 Gated DeltaNet 的改进，采用更细粒度（逐通道）的衰减；用于 Kimi Linear，并以约 3:1 的比例与门控 MLA 混合用于 Kimi K3。涵盖于：[state-space-models.md](../03-deep-learning-architectures/state-space-models.md)。
 - **KL 散度（Kullback-Leibler 散度）** — 衡量一个概率分布与另一个概率分布（不对称）的差异程度；用于惩罚偏离参考分布的分布的标准工具。涵盖于：[loss-functions.md](../01-foundations/loss-functions.md)。
 - **KV 缓存** — 存储序列中先前位置的键和值向量，在自回归生成期间重用，以避免在每一步中冗余地重新计算它们。涵盖于：[kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)。
 
 ## L
 
+- **潜在推理（Latent reasoning）** — 让模型在连续的隐藏向量中推理，而不是把思维链以 token 的形式写出来（例如 Coconut，2024 年）；这一研究阶段的方向可能节省 token，但会让推理过程更难阅读和监控。涵盖于：[rl-for-llms.md](../07-reinforcement-learning/rl-for-llms.md)。
 - **潜在空间/潜在表示** - 一种学习的、压缩的数据向量表示（例如，自动编码器的瓶颈层），捕获其重要的潜在变化因素，而不是其原始输入形式。涵盖于：[unsupervised-learning.md](../02-classical-ml/unsupervised-learning.md)；另请参见[vaes.md](../04-generative-models/vaes.md)。
+- **LatentMoE** — 一种 MoE 设计（NVIDIA Nemotron 3，2026 年）：token 在路由和专家计算之前先被投影到一个更小的潜在空间，从而在相同推理成本下容纳更多、更小的专家。涵盖于：[mixture-of-experts.md](../03-deep-learning-architectures/mixture-of-experts.md)。
 - **学习率 (η)** — 标量步长，控制单个优化步骤沿（负）梯度方向移动参数的距离。涵盖于：[optimization-algorithms.md](../01-foundations/optimization-algorithms.md)。
 - **闪电索引器（Lightning indexer）** — DeepSeek 稀疏注意力中的轻量级打分模块，决定每个查询要关注哪些过去的 token（或压缩条目）。涵盖于：[kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)。
 - **线性注意力** — 去掉 softmax 的注意力，可改写为在固定大小矩阵状态上的循环，因此每个 token 的计算和内存不随上下文长度增长。涵盖于：[state-space-models.md](../03-deep-learning-architectures/state-space-models.md)。
@@ -150,6 +155,7 @@
 ## N
 
 - **嵌套学习（Nested Learning）** — Google 2025 年提出的框架：把模型视为一组嵌套的优化问题，各部分以不同频率更新（"连续谱记忆"）；是一种处于早期阶段的持续学习方法。涵盖于：[long-term-outlook.md](../09-roadmaps/long-term-outlook.md)。
+- **NoPE（无位置编码）** — 在注意力层中省略 RoPE 等显式位置编码；在 Kimi K3 这类线性注意力混合架构中，循环层本身已携带词序信息。涵盖于：[state-space-models.md](../03-deep-learning-architectures/state-space-models.md)。
 
 ## O
 
@@ -172,6 +178,7 @@
 
 - **QK-norm** - 在计算分数之前对注意力内的查询和关键向量进行归一化，在大型转换器中使用，以防止注意力逻辑增长到极端程度并破坏训练的稳定性。涵盖于：[regularization-techniques.md](../01-foundations/regularization-techniques.md)。
 - **量化** - 降低用于表示模型权重/激活的数值精度（例如，从 16 位到 4 位），缩小内存占用量，并通常以一定的准确性成本加快推理速度。涵盖于：[quantization.md](../06-inference-optimization/quantization.md)。
+- **量化感知训练（QAT）** — 在前向传播中模拟低精度运算的同时训练（或微调）模型，使其学到量化后仍保持精度的权重；到 2026 年已被纳入主训练流程（例如 Kimi K3 从 SFT 阶段起使用 MXFP4）。涵盖于：[quantization.md](../06-inference-optimization/quantization.md)。
 - **查询、键、值 (Q/K/V)** — 每个位置在自注意力输入中的三个学习投影：查询表示位置正在寻找什么，键表示位置广告的内容，值表示位置在关注时提供的信息。涵盖于：[transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md)。
 
 ## R

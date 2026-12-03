@@ -1,4 +1,4 @@
-# 课程和数据战略
+# 课程学习与数据策略
 
 作为西拉时代的扩展法讨论[pretraining-strategies.md](pretraining-strategies.md)对于预训练模型的最终性能,数据量和质量至少与参数数和架构一样重要.
 

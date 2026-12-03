@@ -1,6 +1,6 @@
 # KV cache 与注意力优化
 
-注意力的计算成本随序列长度呈二次方增长(见 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) 和 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)),这在训练时是个问题;但在推理时,它还会引出一个独立的、可以说在运维上更重要的成本问题,其核心是所谓的 KV cache(键值缓存)。本文先从零解释这个问题,再把用来管理它的技术分成两组介绍:**服务层技术**——改变注意力的计算方式或缓存的存储方式,而不改动训练好的模型(FlashAttention、PagedAttention);以及**架构层技术**——在预训练阶段就确定,用来缩小、限窗、稀疏化或压缩需要缓存的内容(MQA/GQA、多头潜在注意力 MLA、滑动窗口注意力、DeepSeek 稀疏注意力,以及 DeepSeek-V4 的压缩注意力)。
+注意力的计算成本随序列长度呈二次方增长(见 [transformer-architecture.md](../03-deep-learning-architectures/transformer-architecture.md) 和 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)),这在训练时是个问题;但在推理时,它还会引出一个独立的、可以说在运维上更重要的成本问题,其核心是所谓的 KV cache(键值缓存)。本文先从零解释这个问题,再把用来管理它的技术分成两组介绍:**服务层技术**——改变注意力的计算方式或缓存的存储方式,而不改动训练好的模型(FlashAttention、PagedAttention);以及**架构层技术**——在预训练阶段就确定,用来缩小、限窗、稀疏化或压缩需要缓存的内容(MQA/GQA、多头潜在注意力 MLA、滑动窗口注意力、DeepSeek 稀疏注意力,以及 DeepSeek-V4 的压缩注意力)——而且越来越多地在同一个模型中组合使用它们。
 
 ## 从零解释 KV cache
 
@@ -102,7 +102,7 @@ v_t^(i)    = W_upV^(i) · c_t        (value for head i, rebuilt from the latent)
 
 真正要比的不只是绝对大小——MQA 还更小——而是*在同等质量下*的大小。DeepSeek 报告称,MLA 的缓存远小于 GQA,质量却与标准多头注意力持平甚至更好,而 MQA 和 GQA 通常做不到这一点。
 
-**为什么重要。** MLA 表明,KV cache 大小与注意力质量之间并不是一条只由"多少个头共享 K/V"控制的一维权衡曲线。它是 DeepSeek 系列模型据报道服务成本很低的核心要素之一,并被 DeepSeek 以外的模型采用——例如月之暗面(Moonshot)的 Kimi Linear(2025 年 10 月)在其全注意力层中使用 MLA。
+**为什么重要。** MLA 表明,KV cache 大小与注意力质量之间并不是一条只由"多少个头共享 K/V"控制的一维权衡曲线。它是 DeepSeek 系列模型据报道服务成本很低的核心要素之一,并被 DeepSeek 以外的模型采用——例如月之暗面(Moonshot)的 Kimi Linear(2025 年 10 月)在其全注意力层中使用 MLA,Kimi K3(2026 年 7 月)也以门控形式采用了 MLA(见下文线性注意力混合架构一节)。
 
 **当前状态(2026 年底)。** 已在 DeepSeek 系列及其他一些开放权重模型中投入生产;总体而言 GQA 仍是更普遍的默认选择。凡是 KV cache 大小属于头等问题的场合,MLA 都是主要替代方案。
 
@@ -148,7 +148,7 @@ for the current query token q:
 
 **一个重要的细节。** DSA 减少了计算量和每步*读取*的缓存量,但它本身并不减少*存储*的缓存量——任何过去的 token 以后都可能被选中,所以全部都得保留。(存储的缩减来自本文的其他技术,例如 MLA 或下文的序列压缩。)
 
-**状态。** 截至 2026 年底已在 DeepSeek V3.2 系列中投入生产;基于内容的稀疏注意力作为一种通用技术仍很年轻,它在各类长上下文任务上能否始终表现良好,仍是一个活跃的研究问题。
+**状态。** 截至 2026 年底已在 DeepSeek V3.2 系列中投入生产,并在 DeepSeek 之外被月之暗面的 Kimi K3.1 Pro(2026 年 11 月;见下文线性注意力混合架构一节)采用;基于内容的稀疏注意力作为一种通用技术仍很年轻,它在各类长上下文任务上能否始终表现良好,仍是一个活跃的研究问题。
 
 ## DeepSeek-V4 中的压缩注意力:CSA 与 HCA(据报道)
 
@@ -172,9 +172,11 @@ for the current query token q:
 
 缩小缓存的另一条路,是把大多数注意力层替换为**线性注意力**层或状态空间层,它们保存的是*固定大小*的循环状态,而不是不断增长的 KV cache——只有剩下的全注意力层才保留缓存。例如线性层与全注意力层按 3:1 配比时,只有大约四分之一的层需要按 token 存储 K/V。生产实例包括 Qwen3-Next(2025 年 9 月)和 Qwen3.5(2026 年初)——以约 3:1 的比例使用 Gated DeltaNet 层;月之暗面的 Kimi Linear(2025 年 10 月)——以约 3:1 的比例组合 Kimi Delta Attention 与 MLA 层;以及 NVIDIA 的 Nemotron-H(Mamba-2 + 注意力)。相关机制见 [state-space-models.md](../03-deep-learning-architectures/state-space-models.md)。
 
+**Kimi K3 与 K3.1 Pro:线性注意力与稀疏注意力合于一个模型(2026)。** 月之暗面的 Kimi K3(2026 年 7 月开放权重;总参数 2.8T / 激活 104B 的 MoE 模型,上下文 1M token)共 93 层:69 个 Kimi Delta Attention(KDA)线性注意力层和 24 个门控 MLA 层,约 2.9:1。只有这 24 个 MLA 层保留不断增长的 KV cache,而且由于它们是 MLA 层,缓存的是压缩后的潜在向量,而不是完整的每头键和值。K3 还采用**无位置编码(NoPE,no positional encoding)**:没有任何一层使用 RoPE 或其他显式位置信号;词序改由 KDA 层从左到右的循环结构传递给模型,因此其 MLA 层也就不需要 MLA 一节所述的解耦 RoPE 键。Kimi K3.1 Pro(2026 年 11 月 4 日发布权重;层布局据报道)保留了 69 个 KDA 层,但把 24 个门控 MLA 层替换为门控 DeepSeek 稀疏注意力,其索引器为每个查询选出至多 2,048 个 token 位置。这就把本文中的两条路线叠加进了同一个网络:线性层限制了大部分层的缓存增长,top-k 选择则限制了每个查询要从其余层的缓存中读取多少。线性注意力混合架构与稀疏注意力常被描述为长上下文问题的两种竞争方案;K3.1 Pro 表明,它们其实正在走向融合。(层数来自月之暗面的模型卡和 Sebastian Raschka 的架构笔记;关于长上下文质量权衡的独立测量仍然有限。)
+
 ## 现状(2026 年底)
 
-FlashAttention 式的 kernel 和分页式 KV cache 管理在所有正经的服务栈中都已普及。在架构层面则没有唯一的赢家;长上下文前沿模型越来越多地*组合*使用上述多根杠杆——用 GQA 或 MLA 缩小每个 token 的缓存,用滑动窗口或线性注意力层限制大多数层的缓存增长,再用基于内容的稀疏或压缩注意力(DSA、CSA/HCA)让剩下的全上下文层更便宜。哪种组合泛化得最好仍是开放问题,而且已发表的对比大多来自各方法的设计者本身。
+FlashAttention 式的 kernel 和分页式 KV cache 管理在所有正经的服务栈中都已普及。在架构层面则没有唯一的赢家;长上下文前沿模型越来越多地*组合*使用上述多根杠杆——用 GQA 或 MLA 缩小每个 token 的缓存,用滑动窗口或线性注意力层限制大多数层的缓存增长,再用基于内容的稀疏或压缩注意力(DSA、CSA/HCA)让剩下的全上下文层更便宜。Kimi K3.1 Pro(2026 年 11 月)把线性注意力层与其余层中的 DSA 搭配在一起,就是这种融合的一个具体例子。哪种组合泛化得最好仍是开放问题,而且已发表的对比大多来自各方法的设计者本身。
 
 ## 对比表
 
@@ -189,7 +191,8 @@ FlashAttention 式的 kernel 和分页式 KV cache 管理在所有正经的服�
 | 滑动窗口 / 局部-全局 | 限制局部层的缓存增长 | 是(层模式在训练时确定) | 是(局部层只能看到最近 W 个 token) |
 | DeepSeek 稀疏注意力 | 注意力计算量与缓存读取量(每个查询只取 top-k 个 token) | 是(索引器与模型一起训练) | 是(只关注被选出的子集) |
 | CSA / HCA(DeepSeek-V4,据报道) | 通过序列压缩 + 稀疏选择 + 窗口降低缓存大小与计算量 | 是 | 是(关注压缩后的条目) |
-| 线性注意力混合层 | 用固定大小的状态取代大多数层不断增长的缓存 | 是 | 是(不同的层类型) |
+| 线性注意力混合层 | 用固定大小的状态取代大多数层不断增长的缓存(例如 Kimi K3:69 个 KDA 层 + 24 个门控 MLA 层) | 是 | 是(不同的层类型) |
+| 线性 + 稀疏混合(Kimi K3.1 Pro,2026,据报道) | 大多数层为固定大小的状态;其余层每个查询只读取 top-k(至多 2,048 个)缓存条目 | 是 | 是(不同的层类型;稀疏层只关注被选出的子集) |
 
 ## 与其他算法的关系
 
@@ -216,3 +219,5 @@ FlashAttention 式的 kernel 和分页式 KV cache 管理在所有正经的服�
 - DeepSeek-AI, DeepSeek-V3.2-Exp (2025 年 9 月) 与 DeepSeek-V3.2 (2025 年 12 月) [DeepSeek 稀疏注意力、闪电索引器]
 - DeepSeek-AI, DeepSeek-V4 技术报告 (2026 年 4 月) [CSA/HCA;FLOPs 与 KV cache 数字为厂商报告值]
 - Moonshot AI, Kimi Linear (2025);Qwen Team, Qwen3-Next (2025) 与 Qwen3.5 (2026) [线性注意力混合架构——见 state-space-models.md]
+- Moonshot AI, Kimi K3 模型卡 (2026 年 7 月) [69 个 KDA 层 + 24 个门控 MLA 层;NoPE;1M token 上下文]
+- Sebastian Raschka, 关于 Kimi K3 的架构笔记,针对 Kimi K3.1 Pro 有更新 (2026) [K3.1 Pro 以门控 DSA 取代门控 MLA;索引器为每个查询选出至多 2,048 个位置]

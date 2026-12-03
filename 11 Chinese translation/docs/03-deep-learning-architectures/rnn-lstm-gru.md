@@ -1,4 +1,4 @@
-# 其他类型的产品
+# RNN、LSTM 与 GRU
 
 复制架构是通过神经网络处理序列 (文字,时间序列,音频) 的默认方式,大约20年.它们被Transformer (见 转换器) 取代.[transformer-architecture.md](transformer-architecture.md)对于大多数大型应用而言,但了解它们,特别是它们所面临的渐变问题,以及它们所产生的前Transformer注意力机制,是Transformer设计选择有意义的重要背景.
 

@@ -6,10 +6,10 @@ This is a reference knowledge base covering the algorithms and techniques that m
 
 1. **What exists** — a catalog of every algorithm/technique of real importance in current ML/AI training and inference, not just deep learning.
 2. **How we got here** — the development lineage of each major algorithm family: who introduced it, what problem it solved, and what it replaced.
-3. **Where things stand now** — current state-of-the-art usage as of late 2026 (November 2026), and which algorithms actually dominate in which regimes.
+3. **Where things stand now** — current state-of-the-art usage as of late 2026 (early December 2026), and which algorithms actually dominate in which regimes.
 4. **Where things are headed** — near-term (6-18 month) and longer-term (2-5 year) trajectories, explicitly labeled as informed speculation rather than fact.
 
-> **Currency note:** a v3 currency update was done in November 2026, bringing status lines, examples, and sources up to date with developments through that month.
+> **Currency note:** a v3 currency update was done in November 2026, bringing status lines, examples, and sources up to date with developments through that month; a v3.1 refresh in December 2026 extended this through early December 2026.
 
 This is a single, coherent reference — not a swarm of disconnected notes. Every file follows the same structural conventions (below) so that the repository reads consistently whether you start at the README or drop into a single file from a search result.
 

@@ -2,7 +2,7 @@
 
 A comprehensive, indexed, markdown-based reference covering the algorithms and techniques that matter in machine learning and AI — classical ML and deep learning architectures, generative models, training methodology, inference optimization, and reinforcement learning — along with the development history behind each major family and where the field appears to be headed.
 
-**Currency:** last updated **November 2026** (v3 update — see [CHANGELOG.md](CHANGELOG.md)), covering developments through reasoning models, hybrid linear-attention architectures, sparse/compressed attention, 4-bit floating-point training and serving, diffusion language models, and on-policy distillation.
+**Currency:** last updated **December 2026** (v3.1 refresh on top of the November 2026 v3 update — see [CHANGELOG.md](CHANGELOG.md)), covering developments through reasoning models, hybrid linear-attention architectures, sparse/compressed attention, 4-bit floating-point training and serving, diffusion language models, on-policy distillation, and the late-2026 wave: multi-trillion-parameter open hybrid models, 4-bit pretraining at production scale, new architectural axes (attention residuals, conditional memory), and staged releases of cyber-capable frontier models.
 
 **Chinese translation:** a Simplified Chinese version lives in [`11 Chinese translation/`](11%20Chinese%20translation/README.md), also available as a single PDF: [ML-AI-Algorithm-Knowledge-Base-zh.pdf](11%20Chinese%20translation/ML-AI-Algorithm-Knowledge-Base-zh.pdf).
 
@@ -91,7 +91,7 @@ A comprehensive, indexed, markdown-based reference covering the algorithms and t
 | [timeline-1950s-2000s.md](docs/08-history/timeline-1950s-2000s.md) | Perceptron, the first AI winter, backpropagation, LeNet, LSTM, the 2006 "deep learning" moment |
 | [timeline-2000s-2017.md](docs/08-history/timeline-2000s-2017.md) | AlexNet/ImageNet, word2vec, DQN, GANs, seq2seq+attention, ResNet, AlphaGo, the Transformer |
 | [timeline-2017-2023.md](docs/08-history/timeline-2017-2023.md) | BERT/GPT-1, GPT-2/3, scaling laws, CLIP/RoPE, Chinchilla, InstructGPT, ChatGPT, LLaMA, Mixtral |
-| [timeline-2023-present.md](docs/08-history/timeline-2023-present.md) | Dated chronology through November 2026: GPT-4 and open weights, MLA, o1/test-time compute, DeepSeek-V3/R1, hybrid and sparse attention, FP4, DeepSeek-V4, on-policy distillation |
+| [timeline-2023-present.md](docs/08-history/timeline-2023-present.md) | Dated chronology through early December 2026: GPT-4 and open weights, MLA, o1/test-time compute, DeepSeek-V3/R1, hybrid and sparse attention, FP4, DeepSeek-V4, Engram and attention residuals, Kimi K3 and Nemotron 3 Ultra, on-policy distillation, staged frontier releases |
 
 ### 09 — Roadmaps
 | File | Description |

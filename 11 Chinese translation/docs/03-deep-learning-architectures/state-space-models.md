@@ -119,14 +119,17 @@ oₜ = Sₜ · qₜ
 - **Kimi Linear**(Moonshot AI,2025 年 10 月)——Kimi Delta Attention 与多头潜在注意力(Multi-head Latent Attention,MLA——一种压缩 KV 的注意力变体;见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md))层以大约 3:1 混合。
 - **NVFP4 预训练**(NVIDIA,"Pretraining LLMs with NVFP4",arXiv 2509.25149,2025;2026 年 3 月修订)——用于演示 4 位预训练的模型本身就是一个 **12B 混合 Mamba-Transformer**,在 10T 词元上训练,MMLU-Pro 达到 62.58%,而 FP8 基线为 62.62%(据报道)。之所以值得一提,是因为它表明混合模型如今已成为验证其他前沿技术的*默认试验载体*,而不是一个冷门的旁支;该精度格式本身见 [quantization.md](../06-inference-optimization/quantization.md)。
 - **Qwen3.5**(2026 年初)——把 3:1 的 Gated DeltaNet : 门控注意力排布带入了 Qwen 的*主力*模型线,例如 Qwen3.5-397B-A17B(据报道),这是线性注意力混合架构作为旗舰模型、而非实验性旁支发布的最清晰案例之一。
+- **Nemotron 3 Ultra**(NVIDIA,技术报告发布于 2026 年 6 月)——总参数 550B / 激活参数 55B 的混合 Mamba-注意力 MoE 模型,上下文最长 1M 词元,并公开了检查点。除规模外,它还有两点值得注意:其 MoE 层采用 **LatentMoE**(专家在经过降维投影的潜空间中运算;见 [mixture-of-experts.md](mixture-of-experts.md));并且它是**以 NVFP4 进行预训练的**——这让 4 位预训练从上文 12B 的研究演示,推进到了 550B 参数的生产级开放模型。
+- **Kimi K3**(Moonshot AI,2026 年 7 月 16 日开放 API;2026 年 7 月 27 日发布开放权重)——共 93 层:69 个 Kimi Delta Attention(KDA)层 + 24 个门控 MLA 层(约 2.9:1,又是熟悉的约 3:1),总参数 2.8T / 激活参数 104B,上下文 1M 词元。它被广泛称为发布时最大的开放权重模型;就公开信息而言,它也是截至 2026 年 12 月最大的公开发布的混合架构模型。与此前的 Kimi Linear 一样,K3 采用**无位置编码(NoPE,no positional encoding)**:没有任何一层使用 RoPE 或其他显式的位置信号(Transformer 为何通常需要位置信号,见 [transformer-architecture.md](transformer-architecture.md))。这之所以可行,是因为 KDA 层是循环结构:它们严格按顺序读取词元,其带门控、会衰减的状态天然反映了之前出现过什么、出现在多久以前,因此顺序信息会经由隐藏状态传递给注意力层。(K3 还改动了残差连接本身,采用分块注意力残差(Block Attention Residuals)——见 [transformer-architecture.md](transformer-architecture.md)。)
+- **Kimi K3.1 Pro**(Moonshot AI,2026 年 11 月 4 日发布权重;据报道)——保留了 K3 的 69 个 KDA 层,但把 24 个门控 MLA 层替换为*门控 DeepSeek Sparse Attention*:由一个可学习的索引器(indexer)为每个 query 选出至多 2,048 个更早的词元位置来关注(见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md))。换言之,那少数几层负责"精确查找"的层本身也被稀疏化了——见下一段。
 
-**通往同一目标的另一条路线。** 混合架构通过*替换掉大部分注意力层*来应对注意力的长上下文成本。2025-2026 年的另一条路线则保留所有注意力层,但让每个注意力层更便宜——压缩 KV 缓存(MLA),或只关注过去词元中被选出的一个子集(DeepSeek Sparse Attention,以及据报道 DeepSeek-V4 的压缩稀疏注意力)。DeepSeek-V4 也把自己的设计称为"混合注意力",但它交错的是两种*压缩/稀疏注意力*变体,而不是线性注意力层。这些内容见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)。哪条路线会胜出——或者前沿模型会不会两者兼用——目前尚无定论。
+**通往同一目标的另一条路线。** 混合架构通过*替换掉大部分注意力层*来应对注意力的长上下文成本。2025-2026 年的另一条路线则保留所有注意力层,但让每个注意力层更便宜——压缩 KV 缓存(MLA),或只关注过去词元中被选出的一个子集(DeepSeek Sparse Attention,以及据报道 DeepSeek-V4 的压缩稀疏注意力)。DeepSeek-V4 也把自己的设计称为"混合注意力",但它交错的是两种*压缩/稀疏注意力*变体,而不是线性注意力层。这些内容见 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md)。直到 2026 年末,这两条路线大多是分开推进的。Kimi K3.1 Pro(见上文,据报道)把两者结合在了同一个模型中:堆叠中的大部分是线性注意力层,其余各层则用稀疏注意力取代全注意力。这种组合会不会成为模板,还是某一条路线彻底胜出,目前尚无定论——一个模型只是一个数据点,还算不上趋势。
 
 ## 与 Transformer 相比的采用现状——诚实评估
 
 截至 2026 年末,局面已从"有前景的研究方向"实质性地转变为"可用于生产的选项",但具体形态如下:
 
-- **混合架构已进入生产级旗舰模型。** 线性注意力/SSM 混合架构已出现在多家主要实验室公开发布的前沿级模型中(Qwen3.5 主力线、Kimi Linear、NVIDIA 的 Nemotron-H 系列),并被用作其他前沿实验的基座(NVFP4 预训练)。大约 3:1 的线性/全注意力比例在彼此独立的团队中反复出现,这是一个有意义的信号——不过它是一种被广泛沿用的经验选择,而非推导出的最优解。
+- **混合架构已进入生产级旗舰模型。** 线性注意力/SSM 混合架构已出现在多家主要实验室公开发布的前沿级模型中(Qwen3.5 主力线、Kimi Linear 与 Kimi K3、NVIDIA 的 Nemotron-H 系列与 Nemotron 3 Ultra),并被用作其他前沿实验的基座(NVFP4 预训练)。混合架构也已到达开放权重模型规模区间的顶端:Kimi K3 在 2026 年 7 月发布时是最大的开放权重模型(总参数 2.8T)。大约 3:1 的线性/全注意力比例在彼此独立的团队中反复出现,这是一个有意义的信号——不过它是一种被广泛沿用的经验选择,而非推导出的最优解。
 - **纯 SSM / 纯线性注意力模型在前沿仍然罕见。** 每一个知名的生产级设计都保留了*一些*全注意力层。固定状态压缩的局限(在超长上下文中精确召回不够准确)并没有被工程手段消除,业界用实际行动表明的偏好是用注意力来弥补它,而不是彻底放弃注意力。
 - **全注意力 Transformer 仍占多数。** 许多前沿模型——就公开信息而言,也包括大多数闭源前沿模型(其架构通常不公开)——仍是全注意力的仅解码器 Transformer,其降本手段是 GQA、MLA、滑动窗口或稀疏注意力,而不是循环层。注意力的工具链、算子和训练配方仍然成熟得多。
 - **优势最明显的场景。** 与以往一样,效率优势在超长上下文和高吞吐解码中最为重要,因为此时 KV 缓存大小主导着服务成本;在短到中等长度的上下文中,收益要小得多。
@@ -142,13 +145,14 @@ oₜ = Sₜ · qₜ
 | RWKV | 2023 | 类线性注意力的循环,社区驱动 | 小众——规模较小但活跃的开源谱系 |
 | Mamba-2 | 2024 | 状态空间对偶性:选择性 SSM = 带衰减的线性注意力 | 是——生产级混合模型中的 SSM 层(如 Nemotron-H) |
 | Gated DeltaNet | 2024/2025 | 在固定大小的矩阵状态上结合 delta 规则覆盖与门控衰减 | 是——Qwen3-Next/Qwen3.5 中的线性注意力层;改进版为 Kimi Delta Attention |
-| 混合架构(线性/SSM + 全注意力) | 2024-2026 | 以固定状态层为主,约每 4 层 1 层全注意力(常见比例) | 是——截至 2026 年末已用于生产级旗舰开放权重模型 |
+| 混合架构(线性/SSM + 全注意力) | 2024-2026 | 以固定状态层为主,约每 4 层 1 层全注意力(常见比例) | 是——截至 2026 年末已用于生产级旗舰开放权重模型,规模最高达 2.8T 总参数(Kimi K3) |
+| 线性注意力 + 稀疏注意力混合 | 2026 | 线性注意力层,再加上用稀疏(由索引器选择)注意力取代少数全注意力层 | 新兴——Kimi K3.1 Pro(据报道,2026 年 11 月) |
 
 ## 与其他算法的关系
 
 - SSM 与线性注意力是出于效率考虑、针对 [transformer-architecture.md](transformer-architecture.md) 中自注意力机制提出的替代方案,直接针对该机制的 O(n²) 扩展问题;现代混合模型中的全注意力层常常使用该文件中介绍的*门控注意力*变体。
 - "线性循环 + 并行训练"的技巧呼应并大幅改进了普通 RNN/LSTM 的串行训练限制(见 [rnn-lstm-gru.md](rnn-lstm-gru.md));delta 规则与梯度下降的一步是同一种误差修正更新(见 [optimization-algorithms.md](../01-foundations/optimization-algorithms.md))。
-- 混合设计与 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 中讨论的权衡直接相关,因为其主要卖点之一就是缩小 KV 缓存;该文件也涵盖了与之竞争的"更廉价注意力"路线(MLA、稀疏注意力)。
+- 混合设计与 [kv-cache-and-attention-optimization.md](../06-inference-optimization/kv-cache-and-attention-optimization.md) 中讨论的权衡直接相关,因为其主要卖点之一就是缩小 KV 缓存;该文件也涵盖了与之竞争的"更廉价注意力"路线(MLA、稀疏注意力),而 Kimi K3.1 Pro 正是把稀疏注意力与线性注意力结合在了一起。
 - 生产级混合模型把固定状态层与非常稀疏的混合专家(MoE)前馈层搭配使用——见 [mixture-of-experts.md](mixture-of-experts.md)。
 - 在混合模型上演示的 4 位(NVFP4)预训练见 [quantization.md](../06-inference-optimization/quantization.md)。
 
@@ -169,3 +173,6 @@ oₜ = Sₜ · qₜ
 - Qwen 团队, Qwen3.5 发布(2026 年初)[主力线采用 3:1 Gated DeltaNet : 门控注意力;Qwen3.5-397B-A17B 层排布据报道]
 - Moonshot AI, "Kimi Linear" 技术报告(2025 年 10 月)[Kimi Delta Attention + MLA 混合,约 3:1]
 - NVIDIA, "Pretraining LLMs with NVFP4"(arXiv 2509.25149,2025;2026 年 3 月 v2)[12B 混合 Mamba-Transformer,10T 词元;MMLU-Pro 数据据报道]
+- NVIDIA, Nemotron 3 Ultra 技术报告(2026 年 6 月)[550B/55B 混合 Mamba-注意力 MoE;LatentMoE;NVFP4 预训练]
+- Moonshot AI, Kimi K3 模型卡(GitHub MoonshotAI/Kimi-K3,2026 年 7 月)[2.8T/104B;69 个 KDA 层 + 24 个门控 MLA 层;NoPE;1M 上下文;分块 AttnRes]
+- Moonshot AI, Kimi K3.1 Pro 权重发布(2026 年 11 月);S. Raschka 关于 Kimi K3 架构的笔记(2026,有更新)[以门控 DeepSeek Sparse Attention 取代 MLA 层;据报道]

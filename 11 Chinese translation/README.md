@@ -2,7 +2,7 @@
 
 全面、带索引、基于 Markdown 的参考，涵盖机器学习和 AI 中重要的算法和技术 — 经典 ML 和深度学习架构、生成模型、训练方法、推理优化和强化学习 — 以及每个主要系列背后的发展历史和该领域的发展方向。
 
-**时效性：** 最后更新于 **2026 年 11 月**（v3 更新——见 [CHANGELOG.md](CHANGELOG.md)），涵盖推理模型、混合线性注意力架构、稀疏/压缩注意力、4 位浮点训练与服务、扩散语言模型以及在线策略蒸馏等进展。
+**时效性：** 最后更新于 **2026 年 12 月**（在 2026 年 11 月 v3 更新基础上的 v3.1 更新——见 [CHANGELOG.md](CHANGELOG.md)），涵盖推理模型、混合线性注意力架构、稀疏/压缩注意力、4 位浮点训练与服务、扩散语言模型、在线策略蒸馏，以及 2026 年末的一波新进展：数万亿参数的开放混合架构模型、生产规模的 4 位预训练、新的架构维度（注意力残差、条件记忆），以及具备网络安全能力的前沿模型的分阶段发布。
 
 **PDF 版本：** 整个中文翻译（README、全部 45 个文档、贡献指南和变更日志）已合并为一个带目录和书签的 PDF：[ML-AI-Algorithm-Knowledge-Base-zh.pdf](ML-AI-Algorithm-Knowledge-Base-zh.pdf)（164 页，生成于 2026 年 11 月 12 日）。
 
@@ -91,7 +91,7 @@
 | [timeline-1950s-2000s.md](docs/08-history/timeline-1950s-2000s.md) |感知机、第一个AI寒冬、反向传播、LeNet、LSTM、2006年“深度学习”时刻 |
 | [timeline-2000s-2017.md](docs/08-history/timeline-2000s-2017.md) | AlexNet/ImageNet、word2vec、DQN、GAN、seq2seq+attention、ResNet、AlphaGo、Transformer |
 | [timeline-2017-2023.md](docs/08-history/timeline-2017-2023.md) | BERT/GPT-1、GPT-2/3、缩放法则、CLIP/RoPE、Chinchilla、InstructGPT、ChatGPT、LLaMA、Mixtral |
-| [timeline-2023-present.md](docs/08-history/timeline-2023-present.md) | 截至 2026 年 11 月的编年史：GPT-4 与开放权重、MLA、o1/测试时计算、DeepSeek-V3/R1、混合与稀疏注意力、FP4、DeepSeek-V4、在线策略蒸馏 |
+| [timeline-2023-present.md](docs/08-history/timeline-2023-present.md) | 截至 2026 年 12 月初的编年史：GPT-4 与开放权重、MLA、o1/测试时计算、DeepSeek-V3/R1、混合与稀疏注意力、FP4、DeepSeek-V4、Engram 与注意力残差、Kimi K3 与 Nemotron 3 Ultra、在线策略蒸馏、前沿模型的分阶段发布 |
 
 ### 09 — 路线图
 |文件|描述 |
